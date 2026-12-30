@@ -49,8 +49,8 @@ Só pode criar conta quem tem 13 anos ou mais. Quem ainda não tem essa idade po
 ## Quem mais trata os dados
 
 - **Supabase:** guarda as contas e os dados associados. A base de dados está na Irlanda, na União Europeia. Alguns dados técnicos e de apoio podem ser tratados noutros países; para essas transferências, a Supabase aplica as cláusulas contratuais-tipo da Comissão Europeia. Podes ler o [acordo de tratamento de dados da Supabase](https://supabase.com/legal/dpa).
-- **Alojamento do site:** a empresa que aloja o Studanti recebe o teu endereço IP e dados técnicos do navegador, necessários para te mostrar as páginas.
-- **Envio de emails:** o serviço que envia os emails de confirmação e de recuperação recebe o teu endereço de email.
+- **Vercel:** aloja o site. Recebe o teu endereço IP e dados técnicos do navegador, necessários para te mostrar as páginas. É uma empresa dos Estados Unidos, que indica aderir ao Quadro de Privacidade de Dados UE-EUA. Podes ler a [política de privacidade da Vercel](https://vercel.com/legal/privacy-policy).
+- **Resend:** envia os emails de confirmação e de recuperação da palavra-passe. Recebe o teu endereço de email e trata-o nos Estados Unidos, com as cláusulas contratuais-tipo da Comissão Europeia. Podes ler o [acordo de tratamento de dados da Resend](https://resend.com/legal/dpa).
 
 Só partilhamos dados com outras entidades se a lei nos obrigar.
 

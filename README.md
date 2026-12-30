@@ -32,7 +32,7 @@ As contas são opcionais: sem sessão iniciada, o progresso e os apontamentos fi
 3. Copia `.env.example` para `.env.local` e preenche o endereço do projeto e a chave *publishable*, que encontras no botão **Connect**. Nunca uses aqui uma chave secreta (`sb_secret_...`). Reinicia o `npm run dev`.
 4. Em `supabase/config.jsonc`, coloca o endereço do site publicado em `site_url` e em `additional_redirect_urls`, com a barra final. Mantém `http://localhost:5173/` na lista para testar no computador.
 5. Corre `npx supabase config push`. Aplica os endereços, o mínimo de 8 caracteres na palavra-passe e a confirmação obrigatória do email.
-6. Configura um servidor de email (SMTP) em **Authentication**. Sem ele, o Supabase só envia emails para membros da tua equipa, no máximo 2 por hora. Com ele, também podes traduzir os emails para português em **Email Templates**.
+6. Configura um servidor de email (SMTP) em **Authentication**. Sem ele, o Supabase só envia emails para membros da tua equipa, no máximo 2 por hora. O Studanti usa o [Resend](https://resend.com), com o remetente `noreply@studanti.pt`. Os textos dos emails estão no painel do Supabase, em **Authentication > Email Templates**.
 
 Ao publicar, as duas variáveis de `.env.local` têm de existir quando corres `npm run build`.
 
@@ -150,7 +150,11 @@ Cada pergunta precisa de duas ou mais opções e exatamente uma `[x]`. As que n�
 
 ### Publicar
 
-Corre `npm run build` e publica a pasta `dist`. Os conteúdos ficam incluídos na aplicação, por isso cada alteração só chega aos alunos depois de uma nova publicação.
+O site é publicado pela [Vercel](https://vercel.com) em `https://studanti.pt/`, a partir do ramo `main` do GitHub: cada alteração enviada para o `main` é publicada sozinha. As definições estão em `vercel.json`.
+
+Na Vercel, em **Settings > Environment Variables**, têm de existir `VITE_SUPABASE_URL`, `VITE_SUPABASE_PUBLISHABLE_KEY` e `VITE_SITE_URL`. Se mudares alguma, publica de novo para ter efeito.
+
+Para usar outro alojamento, corre `npm run build` e publica a pasta `dist`.
 
 ### Aparecer nas pesquisas
 
