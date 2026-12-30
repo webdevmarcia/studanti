@@ -23,6 +23,21 @@ npm run preview
 
 O Studanti é uma Progressive Web App (PWA). Depois de publicar a pasta `dist` num alojamento com HTTPS, abre o site num navegador compatível e escolhe **Instalar aplicação**. Em desenvolvimento local, o navegador também permite testar a instalação em `localhost`. A aplicação guarda em cache os ficheiros necessários para voltar a abrir offline.
 
+## Contas de utilizador
+
+As contas são opcionais: sem sessão iniciada, o progresso e os apontamentos ficam só no dispositivo. Com sessão, ficam guardados na conta, num projeto [Supabase](https://supabase.com). Para as ativar:
+
+1. Cria um projeto no Supabase, de preferência numa região da União Europeia.
+2. Corre `npx supabase login`, `npx supabase link --project-ref <ref do projeto>` e `npx supabase db push`, que cria as tabelas a partir de `supabase/migrations/`.
+3. Copia `.env.example` para `.env.local` e preenche o endereço do projeto e a chave *publishable*, que encontras no botão **Connect**. Nunca uses aqui uma chave secreta (`sb_secret_...`). Reinicia o `npm run dev`.
+4. Em `supabase/config.jsonc`, coloca o endereço do site publicado em `site_url` e em `additional_redirect_urls`, com a barra final. Mantém `http://localhost:5173/` na lista para testar no computador.
+5. Corre `npx supabase config push`. Aplica os endereços, o mínimo de 8 caracteres na palavra-passe e a confirmação obrigatória do email.
+6. Configura um servidor de email (SMTP) em **Authentication**. Sem ele, o Supabase só envia emails para membros da tua equipa, no máximo 2 por hora. Com ele, também podes traduzir os emails para português em **Email Templates**.
+
+Ao publicar, as duas variáveis de `.env.local` têm de existir quando corres `npm run build`.
+
+São guardados o email, o nome, a data de nascimento, as aulas concluídas, os resultados dos questionários e os apontamentos. A palavra-passe é gerida pelo Supabase e nunca fica nas tabelas do Studanti. Para apagar uma conta e todos os seus dados, apaga o utilizador em **Authentication > Users**.
+
 ## Escrever os conteúdos
 
 Os cursos vivem em `src/cursos/`, com uma pasta por curso. Enquanto `npm run dev` está a correr, cada ficheiro guardado aparece logo no navegador.
@@ -108,9 +123,10 @@ Corre `npm run build` e publica a pasta `dist`. Os conteúdos ficam incluídos n
 
 ## O que já está incluído
 
-- Cursos de HTML & CSS, JavaScript e PHP & MySQL, com aulas escritas em ficheiros Markdown.
+- Curso de HTML & CSS, com aulas escritas em ficheiros Markdown.
 - Apontamentos e questionários interativos.
-- Progresso de aulas e resultados guardados no dispositivo com `localStorage`.
+- Contas opcionais com verificação do email e recuperação da palavra-passe.
+- Progresso, resultados e apontamentos guardados na conta ou, sem sessão, no dispositivo.
 - Pesquisa e filtros de cursos, navegação adaptada a telemóveis e instalação PWA.
 
-Esta versão é um protótipo local: não tem servidor, contas de utilizador, sincronização entre dispositivos nem ferramentas de administração para publicar cursos. Essas funcionalidades precisam de um backend e de uma base de dados antes de ser usada como plataforma escolar multiutilizador.
+Ainda não há ferramentas de administração: os cursos são publicados a partir dos ficheiros Markdown.

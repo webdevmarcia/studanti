@@ -2,15 +2,14 @@ import { useEffect, useMemo, useState } from 'react'
 import Markdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
 import { courses, formatDuration, quizzes } from './cursos'
+import { AuthForms, NewPasswordForm, ProfileForm } from './conta/Conta'
+import { emailLink, supabase } from './conta/supabase'
+import { useSession } from './conta/useSession'
+import { localDateKey, useStudyData } from './conta/useStudyData'
 import './App.css'
+import './conta/conta.css'
 
 const categories = [...new Set(courses.map((course) => course.category))]
-
-const sampleNotes = [
-  { id: 'sample-html', courseId: 'html-css', title: 'As etiquetas HTML essenciais', detail: 'Uma página começa com <!doctype html>, seguida das etiquetas html, head e body. Usa h1 para o título principal e p para parágrafos.', updatedAt: null },
-  { id: 'sample-js', courseId: 'javascript', title: 'Variáveis: let e const', detail: 'Usa const quando o valor não precisa de ser reatribuído e let quando pode mudar. Evita var nos projetos novos.', updatedAt: null },
-  { id: 'sample-php', courseId: 'php-mysql', title: 'O que é uma base de dados?', detail: 'Uma base de dados organiza informação em tabelas. No MySQL, podes consultar os registos com SELECT e adicionar novos com INSERT.', updatedAt: null },
-]
 
 const navigation = [
   { id: 'overview', label: 'Visão geral', icon: 'grid' },
@@ -38,20 +37,6 @@ function Icon({ name, size = 20 }) {
   return <svg aria-hidden="true" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">{paths[name]}</svg>
 }
 
-function readProgress() {
-  try {
-    const storedProgress = JSON.parse(localStorage.getItem('studanti-progress') || '{}')
-    // O progresso antigo guardava só o número de aulas concluídas.
-    return Object.fromEntries(Object.entries(storedProgress).map(([courseId, item]) => {
-      if (Array.isArray(item.completed)) return [courseId, item]
-      const lessons = courses.find((course) => course.id === courseId)?.lessons || []
-      return [courseId, { ...item, completed: lessons.slice(0, item.completed || 0).map((lesson) => lesson.id) }]
-    }))
-  } catch {
-    return {}
-  }
-}
-
 function countCompleted(course, courseProgress) {
   return course.lessons.filter((lesson) => courseProgress?.completed?.includes(lesson.id)).length
 }
@@ -60,34 +45,17 @@ function percentOf(completed, total) {
   return total > 0 ? Math.round((completed / total) * 100) : 0
 }
 
-function readStudyLog() {
-  try {
-    const storedLog = JSON.parse(localStorage.getItem('studanti-study-log') || '[]')
-    return Array.isArray(storedLog) ? storedLog : []
-  } catch {
-    return []
-  }
-}
-
-function readNotes() {
-  try {
-    const storedNotes = JSON.parse(localStorage.getItem('studanti-notes'))
-    return Array.isArray(storedNotes) ? storedNotes : sampleNotes
-  } catch {
-    return sampleNotes
-  }
-}
-
-function localDateKey(date) {
-  return [date.getFullYear(), String(date.getMonth() + 1).padStart(2, '0'), String(date.getDate()).padStart(2, '0')].join('-')
-}
-
 function App() {
-  const [activeSection, setActiveSection] = useState('overview')
+  const [activeSection, setActiveSection] = useState(emailLink.failed ? 'account' : 'overview')
   const [search, setSearch] = useState('')
   const [category, setCategory] = useState('Todos')
-  const [progress, setProgress] = useState(readProgress)
-  const [studyLog, setStudyLog] = useState(readStudyLog)
+  const { user, loading: sessionLoading, recovering, finishRecovery } = useSession()
+  const study = useStudyData(user?.id)
+  const { progress, studyLog, notes } = study
+  const [saveFailed, setSaveFailed] = useState(false)
+  const [savingNote, setSavingNote] = useState(false)
+  const [importState, setImportState] = useState('ask')
+  const [emailConfirmed, setEmailConfirmed] = useState(emailLink.type === 'signup')
   const [selectedCourseId, setSelectedCourseId] = useState(null)
   const [selectedLessonId, setSelectedLessonId] = useState(null)
   const [activeQuiz, setActiveQuiz] = useState(null)
@@ -96,7 +64,6 @@ function App() {
   const [installPrompt, setInstallPrompt] = useState(null)
   const [installHelp, setInstallHelp] = useState(false)
   const [menuOpen, setMenuOpen] = useState(false)
-  const [notes, setNotes] = useState(readNotes)
   const [notesFilter, setNotesFilter] = useState('all')
   const [noteEditor, setNoteEditor] = useState(null)
 
@@ -143,11 +110,6 @@ function App() {
     streakDate.setDate(streakDate.getDate() - 1)
   }
 
-  function saveProgress(nextProgress) {
-    setProgress(nextProgress)
-    localStorage.setItem('studanti-progress', JSON.stringify(nextProgress))
-  }
-
   function openCourse(course) {
     setSelectedCourseId(course.id)
     setSelectedLessonId(null)
@@ -164,17 +126,10 @@ function App() {
     window.scrollTo(0, 0)
   }
 
-  function completeLesson(courseId, lessonId) {
-    const current = progress[courseId] || { completed: [], score: null }
-    if (current.completed.includes(lessonId)) return
-    const nextProgress = {
-      ...progress,
-      [courseId]: { ...current, completed: [...current.completed, lessonId] },
-    }
-    saveProgress(nextProgress)
-    const nextStudyLog = [...studyLog, todayKey]
-    setStudyLog(nextStudyLog)
-    localStorage.setItem('studanti-study-log', JSON.stringify(nextStudyLog))
+  async function track(request) {
+    const ok = await request
+    setSaveFailed(!ok)
+    return ok
   }
 
   function openQuiz(quiz) {
@@ -186,31 +141,38 @@ function App() {
   function submitQuiz() {
     if (Object.keys(quizAnswers).length !== activeQuiz.questions.length) return
     const score = activeQuiz.questions.reduce((total, question, index) => total + (quizAnswers[index] === question.answer ? 1 : 0), 0)
-    const current = progress[activeQuiz.courseId] || { completed: [], score: null }
-    saveProgress({ ...progress, [activeQuiz.courseId]: { ...current, score } })
+    track(study.saveScore(activeQuiz.courseId, score))
     setQuizSubmitted(true)
   }
 
-  function saveNotes(nextNotes) {
-    setNotes(nextNotes)
-    try {
-      localStorage.setItem('studanti-notes', JSON.stringify(nextNotes))
-    } catch {
-      // O armazenamento pode estar bloqueado; as notas ficam disponíveis até fechar a página.
-    }
+  async function saveNote(draft) {
+    setSavingNote(true)
+    const ok = await track(study.saveNote({ ...draft, title: draft.title.trim(), detail: draft.detail.trim() }))
+    setSavingNote(false)
+    if (ok) setNoteEditor(null)
   }
 
-  function saveNote(draft) {
-    const note = { ...draft, title: draft.title.trim(), detail: draft.detail.trim(), updatedAt: new Date().toISOString() }
-    if (draft.id) saveNotes(notes.map((item) => (item.id === draft.id ? note : item)))
-    else saveNotes([{ ...note, id: `note-${Date.now()}` }, ...notes])
-    setNoteEditor(null)
-  }
-
-  function deleteNote(note) {
+  async function deleteNote(note) {
     if (!window.confirm(`Apagar o apontamento “${note.title}”?`)) return
-    saveNotes(notes.filter((item) => item.id !== note.id))
-    if (noteEditor?.id === note.id) setNoteEditor(null)
+    const ok = await track(study.deleteNote(note.id))
+    if (ok && noteEditor?.id === note.id) setNoteEditor(null)
+  }
+
+  async function importGuest() {
+    setImportState('busy')
+    setImportState(await study.importGuest() ? 'ask' : 'failed')
+  }
+
+  function openAccount() {
+    setActiveSection('account')
+    closeCourse()
+  }
+
+  function leaveAccount() {
+    setNoteEditor(null)
+    setSaveFailed(false)
+    setImportState('ask')
+    setEmailConfirmed(false)
   }
 
   function writeCourseNote(courseId) {
@@ -229,10 +191,11 @@ function App() {
     setInstallPrompt(null)
   }
 
+  const firstName = study.profile?.name.split(/\s+/)[0] || ''
   const sectionTitles = {
-    overview: ['Bom dia, Studanti', 'Continua a aprender ao teu ritmo. Cada passo conta!'],
     courses: ['Os meus cursos', 'Escolhe um curso e continua de onde ficaste.'],
     notes: ['Apontamentos', 'Escreve as tuas notas de cada curso para rever sempre que quiseres.'],
+    account: ['A tua conta', 'O teu progresso e os teus apontamentos, em qualquer dispositivo.'],
     quizzes: ['Questionários', 'Põe os teus conhecimentos à prova, sem pressão.'],
   }
 
@@ -268,19 +231,32 @@ function App() {
       <main className="main-area">
         <header className="topbar">
           <button className="mobile-menu" aria-label="Abrir menu" onClick={() => setMenuOpen(true)}><Icon name="menu" /></button>
-          <span className="breadcrumb">A tua escola <span>/</span> <strong>{selectedCourse ? selectedCourse.title : navigation.find((item) => item.id === activeSection)?.label || 'Visão geral'}</strong></span>
+          <span className="breadcrumb">A tua escola <span>/</span> <strong>{selectedCourse ? selectedCourse.title : navigation.find((item) => item.id === activeSection)?.label || 'A tua conta'}</strong></span>
           <div className="topbar-right">
             <button className="top-search" onClick={() => document.querySelector('#course-search')?.focus()} aria-label="Pesquisar cursos"><Icon name="search" size={18} /><span>Pesquisar</span><kbd>⌘ K</kbd></button>
+            {(supabase || import.meta.env.DEV) && !sessionLoading && <button className="account-button" onClick={openAccount}>{user ? firstName || 'A tua conta' : 'Entrar'}</button>}
           </div>
         </header>
 
         <div className="page-content">
-          {selectedLesson ? (
-            <LessonView course={selectedCourse} lesson={selectedLesson} progress={progress[selectedCourse.id]} onBack={() => openCourse(selectedCourse)} onOpenLesson={openLesson} onComplete={() => completeLesson(selectedCourse.id, selectedLesson.id)} />
+          {saveFailed && <Notice error text="Não foi possível guardar na tua conta. Verifica a tua ligação à internet e tenta novamente."><button className="secondary-button" onClick={() => setSaveFailed(false)}>Fechar</button></Notice>}
+          {study.status === 'error' && <Notice error text="Não conseguimos carregar os dados da tua conta."><button className="primary-button" onClick={study.reload}>Tentar novamente</button></Notice>}
+          {user && emailConfirmed && <Notice text="Email confirmado. A tua conta está pronta!"><button className="secondary-button" onClick={() => setEmailConfirmed(false)}>Fechar</button></Notice>}
+          {study.status === 'ready' && study.hasGuestData && importState !== 'dismissed' && <Notice error={importState === 'failed'} text={importState === 'failed' ? 'Não foi possível juntar tudo à tua conta. Nada foi apagado deste dispositivo.' : 'Há progresso ou apontamentos guardados neste dispositivo, feitos sem sessão iniciada. Queres juntá-los à tua conta?'}>
+            <button className="secondary-button" onClick={() => setImportState('dismissed')}>Agora não</button>
+            <button className="primary-button" onClick={importGuest} disabled={importState === 'busy'}>{importState === 'failed' ? 'Tentar novamente' : 'Juntar à conta'}</button>
+          </Notice>}
+          {user && recovering ? (
+            <NewPasswordForm onDone={() => { finishRecovery(); setActiveSection('overview') }} />
+          ) : study.status === 'loading' ? (
+            <p className="empty-state" role="status">A carregar a tua conta…</p>
+          ) : selectedLesson ? (
+            <LessonView course={selectedCourse} lesson={selectedLesson} progress={progress[selectedCourse.id]} onBack={() => openCourse(selectedCourse)} onOpenLesson={openLesson} onComplete={() => track(study.completeLesson(selectedCourse.id, selectedLesson.id))} />
           ) : selectedCourse ? (
             <CourseDetail course={selectedCourse} progress={progress[selectedCourse.id]} noteCount={notes.filter((note) => note.courseId === selectedCourse.id).length} onWriteNote={() => writeCourseNote(selectedCourse.id)} onBack={closeCourse} onOpenLesson={openLesson} onQuiz={selectedQuiz ? () => openQuiz(selectedQuiz) : null} />
           ) : activeSection === 'overview' ? (
             <Overview
+              name={firstName}
               progress={progress}
               completedLessons={completedLessons}
               overallProgress={overallProgress}
@@ -297,10 +273,17 @@ function App() {
               <PageHeading title={sectionTitles.courses[0]} description={sectionTitles.courses[1]} />
               <CourseLibrary courses={filteredCourses} search={search} setSearch={setSearch} category={category} setCategory={setCategory} progress={progress} onCourseClick={openCourse} />
             </section>
+          ) : activeSection === 'account' ? (
+            <section>
+              <PageHeading title={sectionTitles.account[0]} description={sectionTitles.account[1]} />
+              {user
+                ? <ProfileForm key={user.id} email={user.email} profile={study.profile} onSave={study.saveProfile} onSignedOut={leaveAccount} />
+                : <AuthForms onSignedIn={() => setActiveSection('overview')} />}
+            </section>
           ) : activeSection === 'notes' ? (
             <section>
               <PageHeading title={sectionTitles.notes[0]} description={sectionTitles.notes[1]} />
-              <NotesBoard notes={notes} filter={notesFilter} setFilter={setNotesFilter} editor={noteEditor} setEditor={setNoteEditor} onSave={saveNote} onDelete={deleteNote} onCourseClick={openCourse} />
+              <NotesBoard notes={notes} filter={notesFilter} setFilter={setNotesFilter} editor={noteEditor} setEditor={setNoteEditor} saving={savingNote} onSave={saveNote} onDelete={deleteNote} onCourseClick={openCourse} />
               <div className="notes-tip"><span>✦</span><p><strong>Dica de aprendizagem</strong> Rever as tuas notas alguns minutos por dia ajuda a fixar o que aprendeste.</p></div>
             </section>
           ) : (
@@ -318,16 +301,20 @@ function App() {
   )
 }
 
+function Notice({ text, error, children }) {
+  return <div className={`account-notice ${error ? 'account-notice-error' : ''}`} role={error ? 'alert' : 'status'}><p>{text}</p><div>{children}</div></div>
+}
+
 function PageHeading({ title, description }) {
   return <div className="page-heading"><div><div className="eyebrow">A TUA JORNADA DE APRENDIZAGEM</div><h1>{title}</h1><p>{description}</p></div></div>
 }
 
-function Overview({ progress, completedLessons, overallProgress, weeklyActivity, weeklyTotal, streak, onCourseClick, onSectionChange, onQuizClick, onInstall }) {
+function Overview({ name, progress, completedLessons, overallProgress, weeklyActivity, weeklyTotal, streak, onCourseClick, onSectionChange, onQuizClick, onInstall }) {
   const continueCourse = courses.find((course) => countCompleted(course, progress[course.id]) > 0) || courses[0]
   return (
     <>
       <section className="welcome-row">
-        <div><div className="eyebrow">{new Intl.DateTimeFormat('pt-PT', { weekday: 'long', day: 'numeric', month: 'long' }).format(new Date())} <span className="eyebrow-spark">✳</span></div><h1>Bom dia, Studanti <span className="wave">✦</span></h1><p>Continua a aprender ao teu ritmo. Cada passo conta!</p></div>
+        <div><div className="eyebrow">{new Intl.DateTimeFormat('pt-PT', { weekday: 'long', day: 'numeric', month: 'long' }).format(new Date())} <span className="eyebrow-spark">✳</span></div><h1>Bom dia, {name || 'Studanti'} <span className="wave">✦</span></h1><p>Continua a aprender ao teu ritmo. Cada passo conta!</p></div>
         <div className="streak-pill"><span>✦</span> {streak} {streak === 1 ? 'dia' : 'dias'} seguidos</div>
       </section>
       <section className="hero-card">
@@ -367,9 +354,9 @@ function CourseLibrary({ courses: visibleCourses, search, setSearch, category, s
   return <><div className="library-toolbar"><label className="library-search"><Icon name="search" size={18} /><input id="course-search" type="search" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Pesquisar cursos..." /></label><div className="filter-pills">{['Todos', ...categories].map((item) => <button key={item} className={category === item ? 'filter-active' : ''} onClick={() => setCategory(item)}>{item}</button>)}</div></div>{visibleCourses.length > 0 ? <div className="course-grid library-grid">{visibleCourses.map((course) => <CourseCard key={course.id} course={course} progress={progress[course.id]} onClick={() => onCourseClick(course)} />)}</div> : <div className="empty-state"><span>⌕</span><h3>Não encontrámos cursos</h3><p>Experimenta pesquisar por outro tema ou escolhe uma categoria diferente.</p><button onClick={() => { setSearch(''); setCategory('Todos') }}>Limpar pesquisa</button></div>}</>
 }
 
-function NotesBoard({ notes, filter, setFilter, editor, setEditor, onSave, onDelete, onCourseClick }) {
+function NotesBoard({ notes, filter, setFilter, editor, setEditor, saving, onSave, onDelete, onCourseClick }) {
   const visibleNotes = filter === 'all' ? notes : notes.filter((note) => note.courseId === filter)
-  const canSave = editor && editor.title.trim() && editor.detail.trim()
+  const canSave = !saving && editor && editor.title.trim() && editor.detail.trim()
   const formatDate = (value) => new Date(value).toLocaleDateString('pt-PT', { day: 'numeric', month: 'short', year: 'numeric' })
 
   return <>
@@ -424,6 +411,10 @@ function LessonView({ course, lesson, progress, onBack, onOpenLesson, onComplete
       <h1>{lesson.title}</h1>
     </header>
     <article className="lesson-content"><Markdown remarkPlugins={[remarkGfm]}>{lesson.body}</Markdown></article>
+    <aside className="lesson-help">
+      <strong>Precisas de ajuda?</strong>
+      <p>Se tiveres dúvidas durante o teu estudo ou dificuldades na resolução dos exercícios, entra em contacto em <a href="https://www.explicacoescomamarcia.pt" target="_blank" rel="noreferrer">www.explicacoescomamarcia.pt</a>.</p>
+    </aside>
     <div className="lesson-actions">
       {previous && <button className="secondary-button" onClick={() => onOpenLesson(previous)}>← Aula anterior</button>}
       {!isDone ? (

@@ -1,0 +1,16 @@
+{
+  "$schema": "https://supabase.com/schemas/config/v1.json",
+  "project_id": "studanti",
+  // Só estão aqui as definições que o Studanti precisa de controlar.
+  // O que não aparece neste ficheiro fica como está no projeto online.
+  "auth": {
+    // Ao publicar o site, troca pelo endereço publicado e mantém o localhost na lista abaixo.
+    "site_url": "http://localhost:5173/",
+    "additional_redirect_urls": ["http://localhost:5173/"],
+    "minimum_password_length": 8,
+    "email": {
+      // Obriga a confirmar o email antes de entrar. Não desligar.
+      "enable_confirmations": true
+    }
+  }
+}
