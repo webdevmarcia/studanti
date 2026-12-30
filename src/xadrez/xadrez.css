@@ -1,0 +1,66 @@
+.play-setup { max-width: 640px; }
+.play-setup fieldset { margin: 0 0 24px; padding: 0; border: 0; }
+.play-setup legend { margin-bottom: 10px; font-size: 14px; font-weight: 700; }
+.play-options { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.play-options label { display: flex; align-items: center; gap: 12px; padding: 14px; border: 1px solid #e4e1e8; border-radius: 10px; background: #fff; cursor: pointer; }
+.play-options .play-chosen { border-color: #7152bd; background: #f6f2fd; }
+.play-options input { accent-color: #7152bd; }
+.play-options strong, .play-options small { display: block; }
+.play-options strong { font-size: 14px; }
+.play-options small { margin-top: 2px; color: #6f6a76; font-size: 12px; }
+.play-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.play-actions button, .play-promotion button, .play-error button { min-height: 42px; font-size: 13px; }
+.play-actions button:disabled { cursor: default; opacity: .55; }
+
+.play-layout { display: grid; grid-template-columns: minmax(0, 520px) minmax(260px, 1fr); align-items: start; gap: 24px; }
+.play-status { margin-bottom: 10px; }
+.play-status strong, .play-status small { display: block; }
+.play-status strong { font-size: 15px; }
+.play-status small { margin-top: 2px; color: #6f6a76; font-size: 12px; }
+.play-board { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); overflow: hidden; border-radius: 8px; container-type: inline-size; }
+.play-square { position: relative; display: grid; aspect-ratio: 1; place-items: center; overflow: hidden; margin: 0; padding: 0; border: 0; color: #2b2735; cursor: pointer; font-family: 'Segoe UI Symbol', 'Apple Symbols', 'Noto Sans Symbols 2', sans-serif; touch-action: manipulation; }
+.play-square:focus-visible { z-index: 1; outline: 3px solid #2b2735; outline-offset: -3px; }
+.play-piece { font-size: 9.4cqw; line-height: 1; }
+.play-square.chess-white { color: #fff; }
+.play-rank, .play-file { position: absolute; color: #4b3a7a; font: 600 10px 'DM Sans', sans-serif; -webkit-text-stroke: 0; pointer-events: none; }
+.play-rank { top: 2px; left: 3px; }
+.play-file { right: 3px; bottom: 1px; }
+.play-last { background: #f1dc8c; }
+.play-check { background: #ee9b8f; }
+.play-selected { background: #8fc7a5; }
+.play-hint { background: #7cc4ea; }
+.play-target::after { position: absolute; width: 28%; height: 28%; border-radius: 50%; background: rgb(43 39 53 / 38%); content: ''; }
+.play-capture { box-shadow: inset 0 0 0 4px #3f8f60; }
+.play-promotion { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 12px; font-size: 13px; }
+
+.play-panel { display: grid; gap: 14px; }
+.play-card { padding: 16px; border: 1px solid #eeedf0; border-radius: 12px; background: #fff; }
+.play-card p { margin: 8px 0 0; font-size: 14px; line-height: 1.6; }
+.play-card h2 { margin: 8px 0 0; font-size: 17px; }
+.play-hint-card { border-color: #b9dff3; background: #f2fafe; }
+.play-error { border-color: #f0c4bc; background: #fff6f4; }
+.play-error p { margin: 0 0 12px; }
+.play-bar { overflow: hidden; height: 10px; border-radius: 5px; background: #2b2735; }
+.play-bar span { display: block; height: 100%; background: #a78be0; transition: width .4s; }
+.play-balance p { margin: 6px 0 0; color: #6f6a76; font-size: 13px; }
+.play-excelente, .play-boa { color: #2b7a4b; }
+.play-imprecisao { color: #8a6100; }
+.play-erro { color: #b4500f; }
+.play-grave { color: #b3261e; }
+.play-summary { margin: 10px 0 0; padding: 0; list-style: none; font-size: 14px; }
+.play-summary li { display: flex; justify-content: space-between; padding: 4px 0; }
+.play-moves { overflow-y: auto; max-height: 220px; margin: 10px 0 0; padding-left: 30px; font-size: 14px; line-height: 1.9; }
+.play-moves span { display: inline-block; min-width: 88px; }
+.play-moves i { font-style: normal; font-weight: 700; }
+
+@media (max-width: 1000px) {
+  .play-layout { grid-template-columns: minmax(0, 1fr); }
+  .play-side { width: 100%; max-width: 520px; margin: 0 auto; }
+}
+
+@media (max-width: 480px) {
+  .play-square.chess-white { -webkit-text-stroke-width: 2px; }
+}
+
+.play-credit { margin-top: 20px; color: #6f6a76; font-size: 12px; }
+.play-credit a { color: #6141b5; }

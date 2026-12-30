@@ -50,7 +50,7 @@ p {
 - **1991** – É publicada a primeira descrição do HTML, com apenas 18 tags.
 - **1993** – O navegador **Mosaic** passa a mostrar imagens no meio do texto, e a web começa a tornar-se popular.
 - **1994** – Håkon Wium Lie propõe o **CSS**. No mesmo ano, é fundado o **W3C**, que passa a definir as regras da web.
-- **1995** – É lançado o **HTML 2.0**, a primeira versão oficial da linguagem. O HTML e o HTML+ (as duas primeiras versões) foram descartadas. 
+- **1995** – É lançado o **HTML 2.0**, a primeira versão oficial da linguagem. O HTML e o HTML+ (as duas primeiras versões) foram descartados. 
 - **1996** – O **CSS1** torna-se uma recomendação oficial do W3C.
 - **1997** – Surgem o **HTML 3.2** e o **HTML 4.0**, com tabelas, formulários e mais recursos.
 - **1998** – É publicado o **CSS2**, que permite posicionar os elementos na página.

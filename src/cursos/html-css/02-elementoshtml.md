@@ -40,7 +40,7 @@ A primeira linha, `<!DOCTYPE html>`, diz ao navegador que o documento está escr
 
 ### 1.2. Definição do documento HTML
 
-O elemento `<html>` envolve todo o conteúdo da página. O atributo `lang="pt"` indica a língua da página, (nesse caso, o português) o que ajuda os motores de busca e os leitores de ecrã.
+O elemento `<html>` envolve todo o conteúdo da página. O atributo `lang="pt"` indica a língua da página (neste caso, o português), o que ajuda os motores de busca e os leitores de ecrã.
 
 ### 1.3. Cabeçalho – `<head>`
 
@@ -88,7 +88,7 @@ Existem seis níveis de títulos, do `<h1>` (o mais importante) ao `<h6>` (o men
 <h3>Secção dentro do subtítulo</h3>
 ```
 
-Usa apenas **um `<h1>` por página** e respeita a ordem dos níveis, ou seja, não podes escrever h2 e depois h5, por exemplo. Tens que escrever o h3, o h4 e só depois o h5. 
+Usa apenas **um `<h1>` por página** e respeita a ordem dos níveis, ou seja, não podes escrever h2 e depois h5, por exemplo. Tens de escrever o h3, o h4 e só depois o h5. 
 
 #### O atributo `style`
 
@@ -182,7 +182,7 @@ A tag `<hr>` desenha uma linha horizontal, útil para separar secções:
 | `<sub>` | Texto em índice inferior: H₂O |
 | `<sup>` | Texto em índice superior: 10² |
 
-Não te esqueças que essas tags todas têm tag de fecho. Exemplo: <strong> ... </strong> e etc. 
+Não te esqueças de que todas estas tags têm tag de fecho. Exemplo: `<strong> ... </strong>`. 
 
 ### 3.8. Citações
 

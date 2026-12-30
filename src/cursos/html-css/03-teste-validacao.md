@@ -26,7 +26,7 @@ O **W3C** (*World Wide Web Consortium*) é a organização que define as regras 
 
 ## 3. Porquê testar e validar o código?
 
-- **Compatibilidade:** cada navegador (Chrome, Firefox, Safari, Edge…) pode reagir de forma diferente a um erro. O código válido comporta-se de forma igual em todos os navegadores.
+- **Compatibilidade:** cada navegador (Chrome, Firefox, Safari, Edge…) pode reagir de forma diferente a um erro. O código válido comporta-se de forma mais previsível em todos eles.
 - **Acessibilidade:** os leitores de ecrã, usados por pessoas com deficiência visual, precisam de código bem estruturado para ler a página.
 - **Motores de busca:** o Google percebe melhor as páginas com código organizado, o que ajuda a aparecer nos resultados de pesquisa.
 - **Manutenção:** o código limpo é mais fácil de corrigir e de alterar mais tarde, por ti ou por outra pessoa.

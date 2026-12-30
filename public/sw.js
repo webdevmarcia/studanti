@@ -1,50 +1,70 @@
-const CACHE_NAME = 'studanti-v1'
-const APP_SHELL = ['/', '/manifest.webmanifest', '/studanti.svg']
+const CACHE_NAME = 'studanti-v2'
+const APP_PAGE = '/'
+const APP_SHELL = ['/manifest.webmanifest', '/studanti.svg']
+
+// Guarda a página e os ficheiros que ela pede, para a aplicação abrir sem internet logo após a primeira visita.
+async function savePage(response) {
+  const cache = await caches.open(CACHE_NAME)
+  const html = await response.clone().text()
+  const assets = [...html.matchAll(/(?:src|href)="(\/assets\/[^"]+)"/g)].map((match) => match[1])
+  const missing = []
+  for (const asset of assets) {
+    if (!(await cache.match(asset, { ignoreVary: true }))) missing.push(asset)
+  }
+  // Primeiro os ficheiros: a página nova só substitui a antiga quando já tem tudo o que precisa.
+  await cache.addAll(missing)
+  await cache.put(APP_PAGE, response)
+}
 
 self.addEventListener('install', (event) => {
-  event.waitUntil(
-    caches.open(CACHE_NAME).then((cache) => cache.addAll(APP_SHELL)),
-  )
-  self.skipWaiting()
+  event.waitUntil((async () => {
+    const cache = await caches.open(CACHE_NAME)
+    await cache.addAll(APP_SHELL)
+    const page = await fetch(APP_PAGE, { cache: 'no-cache' })
+    if (!page.ok) throw new Error('Não foi possível guardar a página inicial.')
+    await savePage(page)
+    await self.skipWaiting()
+  })())
 })
 
 self.addEventListener('activate', (event) => {
-  event.waitUntil(
-    caches.keys().then((keys) => Promise.all(
-      keys.filter((key) => key.startsWith('studanti-') && key !== CACHE_NAME)
-        .map((key) => caches.delete(key)),
-    )),
-  )
-  self.clients.claim()
+  event.waitUntil((async () => {
+    const keys = await caches.keys()
+    await Promise.all(keys.filter((key) => key.startsWith('studanti-') && key !== CACHE_NAME).map((key) => caches.delete(key)))
+    await self.clients.claim()
+  })())
 })
 
 self.addEventListener('fetch', (event) => {
-  const request = event.request
+  const { request } = event
   const url = new URL(request.url)
 
   if (request.method !== 'GET' || url.origin !== self.location.origin) return
 
   if (request.mode === 'navigate') {
-    event.respondWith(
-      fetch(request).catch(async () => {
-        const cachedPage = await caches.match('/')
-        if (cachedPage) return cachedPage
-        return Response.error()
-      }),
-    )
+    event.respondWith((async () => {
+      try {
+        const response = await fetch(request)
+        if (response.ok && url.pathname === APP_PAGE) event.waitUntil(savePage(response.clone()).catch(() => {}))
+        return response
+      } catch {
+        return (await caches.match(APP_PAGE, { ignoreVary: true })) || Response.error()
+      }
+    })())
     return
   }
 
-  event.respondWith(
-    caches.match(request).then((cachedResponse) => {
-      if (cachedResponse) return cachedResponse
-      return fetch(request).then((response) => {
-        if (response.ok) {
-          const responseCopy = response.clone()
-          caches.open(CACHE_NAME).then((cache) => cache.put(request, responseCopy))
-        }
-        return response
-      })
-    }),
-  )
+  event.respondWith((async () => {
+    // O mesmo ficheiro serve para qualquer pedido, mesmo que o alojamento envie "Vary: Origin".
+    const cached = await caches.match(request, { ignoreVary: true })
+    if (cached) return cached
+    const response = await fetch(request)
+    // Alguns alojamentos respondem com a página inicial quando falta um ficheiro: isso não se guarda.
+    const isPage = response.headers.get('content-type')?.includes('text/html')
+    if (response.ok && !isPage) {
+      const copy = response.clone()
+      event.waitUntil(caches.open(CACHE_NAME).then((cache) => cache.put(request, copy)).catch(() => {}))
+    }
+    return response
+  })())
 })

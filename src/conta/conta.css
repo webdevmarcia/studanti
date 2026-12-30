@@ -1,4 +1,4 @@
-.account-button { max-width: 160px; overflow: hidden; border: 1px solid #e3dcf2; border-radius: 8px; background: #fff; padding: 8px 13px; color: #6546bb; cursor: pointer; font-size: 11px; font-weight: 700; text-overflow: ellipsis; white-space: nowrap; }
+.account-button { max-width: 160px; text-decoration: none; overflow: hidden; border: 1px solid #e3dcf2; border-radius: 8px; background: #fff; padding: 8px 13px; color: #6546bb; cursor: pointer; font-size: 11px; font-weight: 700; text-overflow: ellipsis; white-space: nowrap; }
 .account-button:hover { background: #f8f6fc; }
 
 .account-card { display: grid; max-width: 440px; gap: 14px; border: 1px solid #e3dcf2; border-radius: 12px; background: #fff; padding: 24px; box-shadow: 0 10px 24px rgb(42 35 58 / 6%); }
@@ -21,7 +21,6 @@
 
 @media (max-width: 650px) {
   .account-button { max-width: 96px; padding: 7px 10px; }
-  .breadcrumb { max-width: calc(100vw - 215px); }
   .account-card { max-width: none; padding: 19px; }
   .account-card input { font-size: 16px; }
 }

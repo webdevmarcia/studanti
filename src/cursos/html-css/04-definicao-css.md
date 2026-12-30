@@ -124,9 +124,9 @@ p {
 
 E se duas regras disserem coisas diferentes ao mesmo elemento? É aqui que entra a palavra **cascata**. O navegador decide qual vence segundo estas regras:
 
-1. **Especificidade:** a regra mais específica ganha. Um ID vence uma classe, e uma classe vence um elemento.
-2. **Ordem:** se tiverem a mesma especificidade, ganha a que estiver escrita **mais abaixo**.
-3. **Proximidade:** o CSS inline vence o interno e o externo.
+1. **Proximidade:** o CSS inline vence o interno e o externo.
+2. **Especificidade:** entre as outras regras, a mais específica ganha. Um ID vence uma classe, e uma classe vence um elemento.
+3. **Ordem:** se tiverem a mesma especificidade, ganha a que estiver escrita **mais abaixo**.
 
 ```css
 p { color: gray; }

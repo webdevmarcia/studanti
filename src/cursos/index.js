@@ -1,3 +1,5 @@
+import { lessonIdFrom } from '../rotas'
+
 const files = import.meta.glob('./*/*.md', { query: '?raw', import: 'default', eager: true })
 
 const colors = ['coral', 'yellow', 'purple', 'blue', 'pink']
@@ -15,16 +17,11 @@ function parseFile(raw) {
   return { fields, body: match[2].trim() }
 }
 
-export function formatDuration(minutes) {
-  if (minutes < 60) return `${minutes} min`
-  return `${Math.floor(minutes / 60)}h ${String(minutes % 60).padStart(2, '0')}min`
-}
-
 function parseLesson(fileName, raw) {
   const { fields, body } = parseFile(raw)
   // O número do ficheiro só define a ordem: renumerar aulas não apaga o progresso.
-  const id = fileName.replace(/\.md$/, '').replace(/^\d+-/, '')
-  return { id, title: fields.titulo || id, minutes: Number(fields.duracao) || 0, body }
+  const id = lessonIdFrom(fileName)
+  return { id, title: fields.titulo || id, body }
 }
 
 function parseQuiz(course, raw) {
@@ -87,7 +84,6 @@ export const courses = Object.entries(folders)
       description: fields.descricao || '',
       order: Number(fields.ordem) || Infinity,
       lessons,
-      duration: formatDuration(lessons.reduce((total, lesson) => total + lesson.minutes, 0)),
     }
   })
   .sort((a, b) => (a.order - b.order) || a.title.localeCompare(b.title, 'pt'))

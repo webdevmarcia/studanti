@@ -1,13 +1,23 @@
-import { useEffect, useMemo, useState } from 'react'
+import { lazy, Suspense, useEffect, useMemo, useState } from 'react'
 import Markdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
-import { courses, formatDuration, quizzes } from './cursos'
+import { courses, quizzes } from './cursos'
 import { AuthForms, NewPasswordForm, ProfileForm } from './conta/Conta'
 import { emailLink, supabase } from './conta/supabase'
 import { useSession } from './conta/useSession'
 import { localDateKey, useStudyData } from './conta/useStudyData'
+import ChessBoard from './components/ChessBoard'
+import ErrorBoundary from './components/ErrorBoundary'
+import ListenText from './components/ListenText'
+import Link from './components/Link'
+import Modal from './components/Modal'
+import { navigate, usePathname } from './navegar'
+import { coursePath, findPage, lessonPath, sectionPath } from './rotas'
 import './App.css'
 import './conta/conta.css'
+
+const JogarXadrez = lazy(() => import('./xadrez/JogarXadrez'))
+const chessCourse = courses.find((course) => course.id === 'xadrez-basico')
 
 const categories = [...new Set(courses.map((course) => course.category))]
 
@@ -16,6 +26,7 @@ const navigation = [
   { id: 'courses', label: 'Os meus cursos', icon: 'book' },
   { id: 'notes', label: 'Apontamentos', icon: 'note' },
   { id: 'quizzes', label: 'Questionários', icon: 'quiz' },
+  { id: 'chess', label: 'Jogar xadrez', icon: 'chess' },
 ]
 
 function Icon({ name, size = 20 }) {
@@ -24,9 +35,9 @@ function Icon({ name, size = 20 }) {
     book: <><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v16H6.5A2.5 2.5 0 0 0 4 21z" /><path d="M4 5.5v13A2.5 2.5 0 0 1 6.5 16H20" /></>,
     note: <><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" /><path d="M14 2v6h6M8 13h8M8 17h8" /></>,
     quiz: <><path d="M9.1 9a3 3 0 0 1 5.8 1c0 2-3 3-3 3" /><path d="M12 17h.01" /><circle cx="12" cy="12" r="10" /></>,
+    chess: <><circle cx="12" cy="6" r="3" /><path d="M9 10h6M10.5 10c0 4-1.5 6-3 8h9c-1.5-2-3-4-3-8M6 21h12" /></>,
     search: <><circle cx="11" cy="11" r="7" /><path d="m20 20-4-4" /></>,
     arrow: <><path d="M5 12h14M12 5l7 7-7 7" /></>,
-    clock: <><circle cx="12" cy="12" r="10" /><path d="M12 6v6l4 2" /></>,
     check: <path d="m5 12 4 4L19 6" />,
     close: <><path d="m18 6-12 12M6 6l12 12" /></>,
     menu: <><path d="M4 6h16M4 12h16M4 18h16" /></>,
@@ -46,7 +57,9 @@ function percentOf(completed, total) {
 }
 
 function App() {
-  const [activeSection, setActiveSection] = useState(emailLink.failed ? 'account' : 'overview')
+  const pathname = usePathname()
+  const page = useMemo(() => findPage(pathname, courses), [pathname])
+  const { section: activeSection, course: selectedCourse, lesson: selectedLesson } = page
   const [search, setSearch] = useState('')
   const [category, setCategory] = useState('Todos')
   const { user, loading: sessionLoading, recovering, finishRecovery } = useSession()
@@ -56,8 +69,6 @@ function App() {
   const [savingNote, setSavingNote] = useState(false)
   const [importState, setImportState] = useState('ask')
   const [emailConfirmed, setEmailConfirmed] = useState(emailLink.type === 'signup')
-  const [selectedCourseId, setSelectedCourseId] = useState(null)
-  const [selectedLessonId, setSelectedLessonId] = useState(null)
   const [activeQuiz, setActiveQuiz] = useState(null)
   const [quizAnswers, setQuizAnswers] = useState({})
   const [quizSubmitted, setQuizSubmitted] = useState(false)
@@ -75,11 +86,15 @@ function App() {
 
     window.addEventListener('beforeinstallprompt', handleInstallPrompt)
     return () => window.removeEventListener('beforeinstallprompt', handleInstallPrompt)
-  })
+  }, [])
 
-  const selectedCourse = courses.find((course) => course.id === selectedCourseId) || null
-  const selectedLesson = selectedCourse?.lessons.find((lesson) => lesson.id === selectedLessonId) || null
-  const selectedQuiz = quizzes.find((quiz) => quiz.courseId === selectedCourseId)
+  useEffect(() => {
+    document.title = page.title
+    const canonical = document.querySelector('link[rel="canonical"]')
+    if (canonical) canonical.href = new URL(page.path, canonical.href).href
+  }, [page])
+
+  const selectedQuiz = quizzes.find((quiz) => quiz.courseId === selectedCourse?.id)
 
   const filteredCourses = useMemo(() => courses.filter((course) => {
     const matchesCategory = category === 'Todos' || course.category === category
@@ -111,19 +126,7 @@ function App() {
   }
 
   function openCourse(course) {
-    setSelectedCourseId(course.id)
-    setSelectedLessonId(null)
-    window.scrollTo(0, 0)
-  }
-
-  function closeCourse() {
-    setSelectedCourseId(null)
-    setSelectedLessonId(null)
-  }
-
-  function openLesson(lesson) {
-    setSelectedLessonId(lesson.id)
-    window.scrollTo(0, 0)
+    navigate(coursePath(course.id))
   }
 
   async function track(request) {
@@ -133,7 +136,7 @@ function App() {
   }
 
   function openQuiz(quiz) {
-    setActiveQuiz(quiz)
+    setActiveQuiz({ ...quiz, openedAt: pathname })
     setQuizAnswers({})
     setQuizSubmitted(false)
   }
@@ -163,11 +166,6 @@ function App() {
     setImportState(await study.importGuest() ? 'ask' : 'failed')
   }
 
-  function openAccount() {
-    setActiveSection('account')
-    closeCourse()
-  }
-
   function leaveAccount() {
     setNoteEditor(null)
     setSaveFailed(false)
@@ -177,9 +175,9 @@ function App() {
 
   function writeCourseNote(courseId) {
     setNotesFilter(courseId)
-    setNoteEditor({ courseId, title: '', detail: '' })
-    closeCourse()
-    setActiveSection('notes')
+    // Não apaga um apontamento que ainda não foi guardado.
+    setNoteEditor((current) => (current?.title || current?.detail ? current : { courseId, title: '', detail: '' }))
+    navigate(sectionPath('notes'))
   }
 
   async function installApp() {
@@ -196,6 +194,7 @@ function App() {
     courses: ['Os meus cursos', 'Escolhe um curso e continua de onde ficaste.'],
     notes: ['Apontamentos', 'Escreve as tuas notas de cada curso para rever sempre que quiseres.'],
     account: ['A tua conta', 'O teu progresso e os teus apontamentos, em qualquer dispositivo.'],
+    chess: ['Jogar xadrez', 'Joga contra o computador e aprende com cada jogada.'],
     quizzes: ['Questionários', 'Põe os teus conhecimentos à prova, sem pressão.'],
   }
 
@@ -203,21 +202,21 @@ function App() {
     <div className="app-shell">
       {menuOpen && <button className="sidebar-backdrop" aria-label="Fechar menu" onClick={() => setMenuOpen(false)} />}
       <aside className={`sidebar ${menuOpen ? 'sidebar-open' : ''}`}>
-        <a className="brand" href="#inicio" onClick={() => { setActiveSection('overview'); setMenuOpen(false) }}>
+        <Link className="brand" to="/" onClick={() => setMenuOpen(false)}>
           <span className="brand-mark">s<span>.</span></span>
           <span>studanti<small>APRENDER, TODOS OS DIAS</small></span>
-        </a>
+        </Link>
         <div className="sidebar-label">MENU</div>
         <nav className="side-nav" aria-label="Navegação principal">
           {navigation.map((item) => (
-            <button key={item.id} className={`nav-item ${activeSection === item.id ? 'nav-active' : ''}`} onClick={() => { setActiveSection(item.id); closeCourse(); setMenuOpen(false) }}>
+            <Link key={item.id} to={sectionPath(item.id)} className={`nav-item ${activeSection === item.id ? 'nav-active' : ''}`} aria-current={activeSection === item.id ? 'page' : undefined} onClick={() => setMenuOpen(false)}>
               <Icon name={item.icon} size={19} />{item.label}
               {item.id === 'quizzes' && <span className="nav-count">{quizzes.length}</span>}
-            </button>
+            </Link>
           ))}
         </nav>
         <div className="sidebar-label category-label">CATEGORIAS</div>
-        {categories.map((item) => <button key={item} className={`category-link ${category === item ? 'category-selected' : ''}`} onClick={() => { setCategory(item); setActiveSection('courses'); closeCourse(); setMenuOpen(false) }}><i className="category-dot dot-coral" />{item}</button>)}
+        {categories.map((item) => <button key={item} className={`category-link ${category === item ? 'category-selected' : ''}`} onClick={() => { setCategory(item); setMenuOpen(false); navigate(sectionPath('courses')) }}><i className="category-dot dot-coral" />{item}</button>)}
         <div className="sidebar-bottom">
           <div className="install-card">
             <div className="install-icon"><Icon name="download" size={18} /></div>
@@ -231,10 +230,8 @@ function App() {
       <main className="main-area">
         <header className="topbar">
           <button className="mobile-menu" aria-label="Abrir menu" onClick={() => setMenuOpen(true)}><Icon name="menu" /></button>
-          <span className="breadcrumb">A tua escola <span>/</span> <strong>{selectedCourse ? selectedCourse.title : navigation.find((item) => item.id === activeSection)?.label || 'A tua conta'}</strong></span>
           <div className="topbar-right">
-            <button className="top-search" onClick={() => document.querySelector('#course-search')?.focus()} aria-label="Pesquisar cursos"><Icon name="search" size={18} /><span>Pesquisar</span><kbd>⌘ K</kbd></button>
-            {(supabase || import.meta.env.DEV) && !sessionLoading && <button className="account-button" onClick={openAccount}>{user ? firstName || 'A tua conta' : 'Entrar'}</button>}
+            {(supabase || import.meta.env.DEV) && !sessionLoading && <Link className="account-button" to={sectionPath('account')}>{user ? firstName || 'A tua conta' : 'Entrar'}</Link>}
           </div>
         </header>
 
@@ -247,13 +244,15 @@ function App() {
             <button className="primary-button" onClick={importGuest} disabled={importState === 'busy'}>{importState === 'failed' ? 'Tentar novamente' : 'Juntar à conta'}</button>
           </Notice>}
           {user && recovering ? (
-            <NewPasswordForm onDone={() => { finishRecovery(); setActiveSection('overview') }} />
+            <NewPasswordForm onDone={() => { finishRecovery(); navigate('/') }} />
           ) : study.status === 'loading' ? (
             <p className="empty-state" role="status">A carregar a tua conta…</p>
           ) : selectedLesson ? (
-            <LessonView course={selectedCourse} lesson={selectedLesson} progress={progress[selectedCourse.id]} onBack={() => openCourse(selectedCourse)} onOpenLesson={openLesson} onComplete={() => track(study.completeLesson(selectedCourse.id, selectedLesson.id))} />
+            <LessonView course={selectedCourse} lesson={selectedLesson} progress={progress[selectedCourse.id]} onComplete={() => track(study.completeLesson(selectedCourse.id, selectedLesson.id))} />
           ) : selectedCourse ? (
-            <CourseDetail course={selectedCourse} progress={progress[selectedCourse.id]} noteCount={notes.filter((note) => note.courseId === selectedCourse.id).length} onWriteNote={() => writeCourseNote(selectedCourse.id)} onBack={closeCourse} onOpenLesson={openLesson} onQuiz={selectedQuiz ? () => openQuiz(selectedQuiz) : null} />
+            <CourseDetail course={selectedCourse} progress={progress[selectedCourse.id]} noteCount={notes.filter((note) => note.courseId === selectedCourse.id).length} onWriteNote={() => writeCourseNote(selectedCourse.id)} onQuiz={selectedQuiz ? () => openQuiz(selectedQuiz) : null} canPlay={selectedCourse === chessCourse} />
+          ) : !activeSection ? (
+            <div className="empty-state"><h1>Página não encontrada</h1><p>O endereço pode estar errado ou a aula pode ter mudado de sítio.</p><Link className="text-link" to={sectionPath('courses')}>Ver todos os cursos <Icon name="arrow" size={16} /></Link></div>
           ) : activeSection === 'overview' ? (
             <Overview
               name={firstName}
@@ -264,21 +263,25 @@ function App() {
               weeklyTotal={weeklyActivity.reduce((total, count) => total + count, 0)}
               streak={streak}
               onCourseClick={openCourse}
-              onSectionChange={setActiveSection}
               onQuizClick={openQuiz}
               onInstall={installApp}
             />
           ) : activeSection === 'courses' ? (
             <section>
               <PageHeading title={sectionTitles.courses[0]} description={sectionTitles.courses[1]} />
-              <CourseLibrary courses={filteredCourses} search={search} setSearch={setSearch} category={category} setCategory={setCategory} progress={progress} onCourseClick={openCourse} />
+              <CourseLibrary courses={filteredCourses} search={search} setSearch={setSearch} category={category} setCategory={setCategory} progress={progress} />
+            </section>
+          ) : activeSection === 'chess' ? (
+            <section>
+              <PageHeading title={sectionTitles.chess[0]} description={sectionTitles.chess[1]} />
+              <ErrorBoundary><Suspense fallback={<p className="empty-state" role="status">A preparar o tabuleiro…</p>}><JogarXadrez onOpenCourse={chessCourse && (() => openCourse(chessCourse))} /></Suspense></ErrorBoundary>
             </section>
           ) : activeSection === 'account' ? (
             <section>
               <PageHeading title={sectionTitles.account[0]} description={sectionTitles.account[1]} />
               {user
                 ? <ProfileForm key={user.id} email={user.email} profile={study.profile} onSave={study.saveProfile} onSignedOut={leaveAccount} />
-                : <AuthForms onSignedIn={() => setActiveSection('overview')} />}
+                : <AuthForms onSignedIn={() => navigate('/')} />}
             </section>
           ) : activeSection === 'notes' ? (
             <section>
@@ -295,8 +298,8 @@ function App() {
         </div>
       </main>
 
-      {activeQuiz && <QuizDialog quiz={activeQuiz} answers={quizAnswers} setAnswers={setQuizAnswers} submitted={quizSubmitted} onSubmit={submitQuiz} onClose={() => setActiveQuiz(null)} />}
-      {installHelp && <div className="modal-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setInstallHelp(false) }}><section className="install-dialog" role="dialog" aria-modal="true" aria-labelledby="install-title"><button className="modal-close" aria-label="Fechar" onClick={() => setInstallHelp(false)}><Icon name="close" /></button><div className="install-dialog-icon"><Icon name="download" size={23} /></div><h2 id="install-title">Instala o Studanti</h2><p>No menu do teu navegador, escolhe <strong>“Adicionar ao ecrã principal”</strong> ou <strong>“Instalar aplicação”</strong> para teres acesso rápido ao Studanti.</p><button className="primary-button" onClick={() => setInstallHelp(false)}>Percebi</button></section></div>}
+      {activeQuiz?.openedAt === pathname && <QuizDialog quiz={activeQuiz} answers={quizAnswers} setAnswers={setQuizAnswers} submitted={quizSubmitted} onSubmit={submitQuiz} onClose={() => setActiveQuiz(null)} />}
+      {installHelp && <Modal className="install-dialog" labelledBy="install-title" onClose={() => setInstallHelp(false)}><button className="modal-close" aria-label="Fechar" onClick={() => setInstallHelp(false)}><Icon name="close" /></button><div className="install-dialog-icon"><Icon name="download" size={23} /></div><h2 id="install-title">Instala o Studanti</h2><p>No menu do teu navegador, escolhe <strong>“Adicionar ao ecrã principal”</strong> ou <strong>“Instalar aplicação”</strong> para teres acesso rápido ao Studanti.</p><button className="primary-button" onClick={() => setInstallHelp(false)}>Percebi</button></Modal>}
     </div>
   )
 }
@@ -309,12 +312,13 @@ function PageHeading({ title, description }) {
   return <div className="page-heading"><div><div className="eyebrow">A TUA JORNADA DE APRENDIZAGEM</div><h1>{title}</h1><p>{description}</p></div></div>
 }
 
-function Overview({ name, progress, completedLessons, overallProgress, weeklyActivity, weeklyTotal, streak, onCourseClick, onSectionChange, onQuizClick, onInstall }) {
-  const continueCourse = courses.find((course) => countCompleted(course, progress[course.id]) > 0) || courses[0]
+function Overview({ name, progress, completedLessons, overallProgress, weeklyActivity, weeklyTotal, streak, onCourseClick, onQuizClick, onInstall }) {
+  const unfinished = courses.filter((course) => countCompleted(course, progress[course.id]) < course.lessons.length)
+  const continueCourse = unfinished.find((course) => countCompleted(course, progress[course.id]) > 0) || unfinished[0] || courses[0]
   return (
     <>
       <section className="welcome-row">
-        <div><div className="eyebrow">{new Intl.DateTimeFormat('pt-PT', { weekday: 'long', day: 'numeric', month: 'long' }).format(new Date())} <span className="eyebrow-spark">✳</span></div><h1>Bom dia, {name || 'Studanti'} <span className="wave">✦</span></h1><p>Continua a aprender ao teu ritmo. Cada passo conta!</p></div>
+        <div><div className="eyebrow">{new Intl.DateTimeFormat('pt-PT', { weekday: 'long', day: 'numeric', month: 'long' }).format(new Date())} <span className="eyebrow-spark">✳</span></div><h1>{name ? `Olá, ${name}` : 'Olá!'} <span className="wave">✦</span></h1><p>Continua a aprender ao teu ritmo. Cada passo conta!</p></div>
         <div className="streak-pill"><span>✦</span> {streak} {streak === 1 ? 'dia' : 'dias'} seguidos</div>
       </section>
       <section className="hero-card">
@@ -328,8 +332,8 @@ function Overview({ name, progress, completedLessons, overallProgress, weeklyAct
         <StatCard label="Progresso geral" value={`${overallProgress}%`} icon="spark" tone="stat-peach" detail="Estás no bom caminho" progress={overallProgress} />
       </section>
       <section className="section-block">
-        <div className="section-title-row"><div><span className="eyebrow">FEITO PARA TI</span><h2>Continua a aprender</h2></div><button className="text-link" onClick={() => onSectionChange('courses')}>Ver todos os cursos <Icon name="arrow" size={16} /></button></div>
-        <div className="course-grid">{courses.slice(0, 3).map((course) => <CourseCard key={course.id} course={course} progress={progress[course.id]} onClick={() => onCourseClick(course)} />)}</div>
+        <div className="section-title-row"><div><span className="eyebrow">FEITO PARA TI</span><h2>Continua a aprender</h2></div><Link className="text-link" to={sectionPath('courses')}>Ver todos os cursos <Icon name="arrow" size={16} /></Link></div>
+        <div className="course-grid">{courses.slice(0, 3).map((course) => <CourseCard key={course.id} course={course} progress={progress[course.id]} />)}</div>
       </section>
       <section className="bottom-grid">
         <div className="activity-card"><div className="section-title-row compact"><div><span className="eyebrow">UM POUCO DE CADA VEZ</span><h2>A tua atividade</h2></div><span className="activity-period">Esta semana</span></div><div className="activity-chart"><div className="chart-labels"><span>Mais</span><span /><span>Menos</span></div><div className="chart-plot"><div className="chart-gridline line-one" /><div className="chart-gridline line-two" /><div className="chart-bars">{weeklyActivity.map((count, index) => <div className="bar-column" key={index}><span className={`activity-bar ${count > 0 ? 'bar-highlight' : ''}`} style={{ height: `${count ? Math.max(12, (count / Math.max(...weeklyActivity, 1)) * 100) : 3}%` }} /><small>{['S', 'T', 'Q', 'Q', 'S', 'S', 'D'][index]}</small></div>)}</div></div></div><div className="activity-footer"><span><i /> Aulas concluídas</span><strong>{weeklyTotal} <span>esta semana</span></strong></div></div>
@@ -344,14 +348,14 @@ function StatCard({ label, value, icon, tone, detail, progress }) {
   return <article className="stat-card"><div className={`stat-icon ${tone}`}><Icon name={icon} size={18} /></div><span className="stat-label">{label}</span><strong className="stat-value">{value}</strong>{progress !== undefined ? <div className="stat-progress"><span style={{ width: `${progress}%` }} /></div> : null}<span className="stat-detail">{detail}</span></article>
 }
 
-function CourseCard({ course, progress, onClick }) {
+function CourseCard({ course, progress }) {
   const completed = countCompleted(course, progress)
   const percent = percentOf(completed, course.lessons.length)
-  return <article className="course-card" onClick={onClick} onKeyDown={(event) => { if (event.key === 'Enter' || event.key === ' ') onClick() }} role="button" tabIndex={0}><div className={`course-art art-${course.color}`}><span className="course-art-icon">{course.icon}</span><span className="course-art-shape shape-one" /><span className="course-art-shape shape-two" /><span className="course-art-label">{course.category}</span></div><div className="course-card-body"><div className="course-meta"><span>{course.level}</span><span><Icon name="clock" size={14} />{course.duration}</span></div><h3>{course.title}</h3><p>{course.description}</p><div className="course-progress-copy"><span>{completed > 0 ? `${completed} de ${course.lessons.length} aulas` : `${course.lessons.length} aulas`}</span><span>{percent}%</span></div><div className="progress-track"><span style={{ width: `${percent}%` }} /></div><button className="course-open" tabIndex={-1}>Abrir curso <Icon name="arrow" size={15} /></button></div></article>
+  return <Link className="course-card" to={coursePath(course.id)}><div className={`course-art art-${course.color}`}><span className="course-art-icon">{course.icon}</span><span className="course-art-shape shape-one" /><span className="course-art-shape shape-two" /><span className="course-art-label">{course.category}</span></div><div className="course-card-body"><div className="course-meta"><span>{course.level}</span></div><h3>{course.title}</h3><p>{course.description}</p><div className="course-progress-copy"><span>{completed > 0 ? `${completed} de ${course.lessons.length} aulas` : `${course.lessons.length} aulas`}</span><span>{percent}%</span></div><div className="progress-track"><span style={{ width: `${percent}%` }} /></div><span className="course-open">Abrir curso <Icon name="arrow" size={15} /></span></div></Link>
 }
 
-function CourseLibrary({ courses: visibleCourses, search, setSearch, category, setCategory, progress, onCourseClick }) {
-  return <><div className="library-toolbar"><label className="library-search"><Icon name="search" size={18} /><input id="course-search" type="search" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Pesquisar cursos..." /></label><div className="filter-pills">{['Todos', ...categories].map((item) => <button key={item} className={category === item ? 'filter-active' : ''} onClick={() => setCategory(item)}>{item}</button>)}</div></div>{visibleCourses.length > 0 ? <div className="course-grid library-grid">{visibleCourses.map((course) => <CourseCard key={course.id} course={course} progress={progress[course.id]} onClick={() => onCourseClick(course)} />)}</div> : <div className="empty-state"><span>⌕</span><h3>Não encontrámos cursos</h3><p>Experimenta pesquisar por outro tema ou escolhe uma categoria diferente.</p><button onClick={() => { setSearch(''); setCategory('Todos') }}>Limpar pesquisa</button></div>}</>
+function CourseLibrary({ courses: visibleCourses, search, setSearch, category, setCategory, progress }) {
+  return <><div className="library-toolbar"><label className="library-search"><Icon name="search" size={18} /><input id="course-search" type="search" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Pesquisar cursos..." /></label><div className="filter-pills">{['Todos', ...categories].map((item) => <button key={item} className={category === item ? 'filter-active' : ''} onClick={() => setCategory(item)}>{item}</button>)}</div></div>{visibleCourses.length > 0 ? <div className="course-grid library-grid">{visibleCourses.map((course) => <CourseCard key={course.id} course={course} progress={progress[course.id]} />)}</div> : <div className="empty-state"><span>⌕</span><h3>Não encontrámos cursos</h3><p>Experimenta pesquisar por outro tema ou escolhe uma categoria diferente.</p><button onClick={() => { setSearch(''); setCategory('Todos') }}>Limpar pesquisa</button></div>}</>
 }
 
 function NotesBoard({ notes, filter, setFilter, editor, setEditor, saving, onSave, onDelete, onCourseClick }) {
@@ -392,49 +396,100 @@ function NotesBoard({ notes, filter, setFilter, editor, setEditor, saving, onSav
   </>
 }
 
-function CourseDetail({ course, progress, noteCount, onWriteNote, onBack, onOpenLesson, onQuiz }) {
+function CourseDetail({ course, progress, noteCount, onWriteNote, onQuiz, canPlay }) {
   const completed = countCompleted(course, progress)
   const percent = percentOf(completed, course.lessons.length)
-  return <section className="course-detail"><button className="back-link" onClick={onBack}>← Voltar aos cursos</button><div className={`detail-banner art-${course.color}`}><div><span className="course-art-label">{course.category}</span><h1>{course.title}</h1><p>{course.description}</p><div className="detail-meta"><span>{course.level}</span><span><Icon name="clock" size={15} />{course.duration}</span><span>{course.lessons.length} aulas</span></div></div><div className="detail-mark">{course.icon}</div></div><div className="detail-layout"><div><div className="section-title-row detail-title"><div><span className="eyebrow">O TEU PERCURSO</span><h2>Conteúdo do curso</h2></div><span className="detail-count">{completed} / {course.lessons.length} aulas</span></div><div className="lesson-list">{course.lessons.map((lesson, index) => { const isDone = progress?.completed?.includes(lesson.id); return <article className={`lesson-row ${isDone ? 'lesson-done' : ''}`} key={lesson.id} onClick={() => onOpenLesson(lesson)} onKeyDown={(event) => { if (event.key === 'Enter' || event.key === ' ') onOpenLesson(lesson) }} role="button" tabIndex={0}><span className="lesson-number">{isDone ? <Icon name="check" size={17} /> : String(index + 1).padStart(2, '0')}</span><div><strong>{lesson.title}</strong><small>Aula {index + 1} · {formatDuration(lesson.minutes)}</small></div><button tabIndex={-1}>{isDone ? 'Rever aula' : 'Abrir aula'}</button></article>})}</div></div><aside className="detail-aside"><div className="detail-progress-card"><span className="eyebrow">O TEU PROGRESSO</span><div className="detail-progress-number">{percent}<small>%</small></div><div className="progress-track"><span style={{ width: `${percent}%` }} /></div><p>{completed} aulas concluídas de {course.lessons.length}</p></div>{onQuiz && <div className="detail-quiz-card"><div className="quiz-promo-icon"><Icon name="spark" size={20} /></div><h3>Pronta para testar os teus conhecimentos?</h3><p>Faz um questionário rápido sobre o que aprendeste.</p><button onClick={onQuiz}>Ver questionários <Icon name="arrow" size={15} /></button></div>}<div className="detail-notes-card"><div className="quiz-promo-icon"><Icon name="note" size={20} /></div><h3>Os teus apontamentos</h3><p>{noteCount === 0 ? 'Ainda não escreveste notas para este curso.' : `Tens ${noteCount} ${noteCount === 1 ? 'apontamento' : 'apontamentos'} neste curso.`}</p><button onClick={onWriteNote}>Escrever apontamento <Icon name="arrow" size={15} /></button></div></aside></div></section>
+  return <section className="course-detail"><Link className="back-link" to={sectionPath('courses')}>← Voltar aos cursos</Link><div className={`detail-banner art-${course.color}`}><div><span className="course-art-label">{course.category}</span><h1>{course.title}</h1><p>{course.description}</p><div className="detail-meta"><span>{course.level}</span><span>{course.lessons.length} aulas</span></div></div><div className="detail-mark">{course.icon}</div></div><div className="detail-layout"><div><div className="section-title-row detail-title"><div><span className="eyebrow">O TEU PERCURSO</span><h2>Conteúdo do curso</h2></div><span className="detail-count">{completed} / {course.lessons.length} aulas</span></div><div className="lesson-list">{course.lessons.map((lesson, index) => { const isDone = progress?.completed?.includes(lesson.id); return <Link className={`lesson-row ${isDone ? 'lesson-done' : ''}`} key={lesson.id} to={lessonPath(course.id, lesson.id)}><span className="lesson-number">{isDone ? <Icon name="check" size={17} /> : String(index + 1).padStart(2, '0')}</span><div><strong>{lesson.title}</strong><small>Aula {index + 1}</small></div><span className="lesson-open">{isDone ? 'Rever aula' : 'Abrir aula'}</span></Link>})}</div></div><aside className="detail-aside"><div className="detail-progress-card"><span className="eyebrow">O TEU PROGRESSO</span><div className="detail-progress-number">{percent}<small>%</small></div><div className="progress-track"><span style={{ width: `${percent}%` }} /></div><p>{completed} aulas concluídas de {course.lessons.length}</p></div>{onQuiz && <div className="detail-quiz-card"><div className="quiz-promo-icon"><Icon name="spark" size={20} /></div><h3>Vamos testar os teus conhecimentos?</h3><p>Faz um questionário rápido sobre o que aprendeste.</p><button onClick={onQuiz}>Ver questionários <Icon name="arrow" size={15} /></button></div>}{canPlay && <div className="detail-notes-card"><div className="quiz-promo-icon"><Icon name="chess" size={20} /></div><h3>Jogar contra o computador</h3><p>Pratica o que aprendeste, com dicas e avaliação das jogadas.</p><button onClick={() => navigate(sectionPath('chess'))}>Jogar xadrez <Icon name="arrow" size={15} /></button></div>}<div className="detail-notes-card"><div className="quiz-promo-icon"><Icon name="note" size={20} /></div><h3>Os teus apontamentos</h3><p>{noteCount === 0 ? 'Ainda não escreveste notas para este curso.' : `Tens ${noteCount} ${noteCount === 1 ? 'apontamento' : 'apontamentos'} neste curso.`}</p><button onClick={onWriteNote}>Escrever apontamento <Icon name="arrow" size={15} /></button></div></aside></div></section>
 }
 
-function LessonView({ course, lesson, progress, onBack, onOpenLesson, onComplete }) {
+// Um bloco de código com a linguagem "xadrez" aparece como tabuleiro.
+const lessonComponents = {
+  pre({ children }) {
+    if (children?.props?.className === 'language-xadrez') return <ChessBoard text={children.props.children} />
+    const listen = children?.props?.className?.match(/^language-ouvir-(en|fr|es)$/)
+    if (listen) return <ListenText key={children.props.children} language={listen[1]} text={children.props.children} />
+    return <pre>{children}</pre>
+  },
+}
+
+function LessonView({ course, lesson, progress, onComplete }) {
   const index = course.lessons.indexOf(lesson)
   const previous = course.lessons[index - 1]
   const next = course.lessons[index + 1]
   const isDone = progress?.completed?.includes(lesson.id)
 
   return <section className="lesson-page">
-    <button className="back-link" onClick={onBack}>← Voltar a {course.title}</button>
+    <Link className="back-link" to={coursePath(course.id)}>← Voltar a {course.title}</Link>
     <header className="lesson-header">
-      <span className="eyebrow">Aula {index + 1} de {course.lessons.length} · {formatDuration(lesson.minutes)}</span>
+      <span className="eyebrow">Aula {index + 1} de {course.lessons.length}</span>
       <h1>{lesson.title}</h1>
     </header>
-    <article className="lesson-content"><Markdown remarkPlugins={[remarkGfm]}>{lesson.body}</Markdown></article>
+    <article className="lesson-content"><Markdown remarkPlugins={[remarkGfm]} components={lessonComponents}>{lesson.body}</Markdown></article>
     <aside className="lesson-help">
       <strong>Precisas de ajuda?</strong>
       <p>Se tiveres dúvidas durante o teu estudo ou dificuldades na resolução dos exercícios, entra em contacto em <a href="https://www.explicacoescomamarcia.pt" target="_blank" rel="noreferrer">www.explicacoescomamarcia.pt</a>.</p>
     </aside>
     <div className="lesson-actions">
-      {previous && <button className="secondary-button" onClick={() => onOpenLesson(previous)}>← Aula anterior</button>}
+      {previous && <Link className="secondary-button" to={lessonPath(course.id, previous.id)}>← Aula anterior</Link>}
       {!isDone ? (
-        <button className="primary-button" onClick={() => { onComplete(); if (next) onOpenLesson(next) }}>{next ? 'Concluir e avançar' : 'Concluir aula'} <Icon name="check" size={15} /></button>
+        <button className="primary-button" onClick={() => { onComplete(); if (next) navigate(lessonPath(course.id, next.id)) }}>{next ? 'Concluir e avançar' : 'Concluir aula'} <Icon name="check" size={15} /></button>
       ) : next ? (
-        <button className="primary-button" onClick={() => onOpenLesson(next)}>Próxima aula <Icon name="arrow" size={15} /></button>
+        <Link className="primary-button" to={lessonPath(course.id, next.id)}>Próxima aula <Icon name="arrow" size={15} /></Link>
       ) : (
-        <button className="primary-button" onClick={onBack}>Voltar ao curso <Icon name="arrow" size={15} /></button>
+        <Link className="primary-button" to={coursePath(course.id)}>Voltar ao curso <Icon name="arrow" size={15} /></Link>
       )}
     </div>
   </section>
 }
 
 function QuizCard({ quiz, score, onClick }) {
-  return <article className="quiz-card"><div className="quiz-card-icon"><Icon name="quiz" size={21} /></div><span className="note-subject">{quiz.subject}</span><h3>{quiz.title}</h3><p>{quiz.questions.length} perguntas · Cerca de 3 minutos</p><button onClick={onClick}>{score !== null && score !== undefined ? `Último resultado: ${score}/${quiz.questions.length}` : 'Começar questionário'} <Icon name="arrow" size={15} /></button></article>
+  return <article className="quiz-card"><div className="quiz-card-icon"><Icon name="quiz" size={21} /></div><span className="note-subject">{quiz.subject}</span><h3>{quiz.title}</h3><p>{quiz.questions.length} perguntas</p><button onClick={onClick}>{score !== null && score !== undefined ? `Último resultado: ${score}/${quiz.questions.length}` : 'Começar questionário'} <Icon name="arrow" size={15} /></button></article>
 }
 
 function QuizDialog({ quiz, answers, setAnswers, submitted, onSubmit, onClose }) {
+  const answered = Object.keys(answers).length
+  const complete = answered === quiz.questions.length
   const score = quiz.questions.reduce((total, question, index) => total + (answers[index] === question.answer ? 1 : 0), 0)
-  return <div className="modal-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) onClose() }}><section className="quiz-dialog" role="dialog" aria-modal="true" aria-labelledby="quiz-title"><button className="modal-close" aria-label="Fechar questionário" onClick={onClose}><Icon name="close" /></button><span className="eyebrow">{quiz.subject} · {quiz.questions.length} PERGUNTAS</span><h2 id="quiz-title">{submitted ? 'Questionário concluído!' : quiz.title}</h2>{submitted ? <div className="quiz-result"><div className="result-score">{score}<span>/{quiz.questions.length}</span></div><p>{score === quiz.questions.length ? 'Excelente! Acertaste em todas. Continua assim!' : 'Boa tentativa! Revê os teus apontamentos e experimenta novamente.'}</p><button className="primary-button" onClick={onClose}>Continuar a aprender</button></div> : <><div className="quiz-questions">{quiz.questions.map((question, index) => <fieldset className="question-block" key={question.question}><legend><span>{String(index + 1).padStart(2, '0')}</span>{question.question}</legend><div className="answer-options">{question.options.map((option, optionIndex) => <label className={`${answers[index] === optionIndex ? 'answer-selected' : ''} ${submitted && optionIndex === question.answer ? 'answer-correct' : ''}`} key={option}><input type="radio" name={`question-${index}`} checked={answers[index] === optionIndex} onChange={() => setAnswers({ ...answers, [index]: optionIndex })} />{option}{submitted && optionIndex === question.answer && <Icon name="check" size={16} />}</label>)}</div></fieldset>)}</div><button className="primary-button quiz-submit" onClick={onSubmit} disabled={Object.keys(answers).length !== quiz.questions.length}>Ver as minhas respostas <Icon name="arrow" size={16} /></button>{Object.keys(answers).length !== quiz.questions.length && <span className="quiz-reminder">Responde a todas as perguntas para continuar.</span>}</>}</section></div>
+
+  function close() {
+    if (submitted || answered === 0 || window.confirm('Sair do questionário? As tuas respostas perdem-se.')) onClose()
+  }
+
+  function showResult(event) {
+    const dialog = event.currentTarget.closest('.quiz-dialog')
+    onSubmit()
+    // A pontuação aparece no topo da janela.
+    dialog.scrollTo(0, 0)
+    dialog.focus()
+  }
+
+  return <Modal className="quiz-dialog" labelledBy="quiz-title" onClose={close}>
+    <button className="modal-close" aria-label="Fechar questionário" onClick={close}><Icon name="close" /></button>
+    <span className="eyebrow">{quiz.subject} · {quiz.questions.length} PERGUNTAS</span>
+    <h2 id="quiz-title">{submitted ? 'Questionário concluído!' : quiz.title}</h2>
+    {submitted && <div className="quiz-result" role="status">
+      <div className="result-score">{score}<span>/{quiz.questions.length}</span></div>
+      <p>{score === quiz.questions.length ? 'Excelente! Acertaste em todas. Continua assim!' : 'Boa tentativa! Vê as respostas certas em baixo e experimenta novamente.'}</p>
+    </div>}
+    <div className="quiz-questions">{quiz.questions.map((question, index) => <fieldset className="question-block" key={index}>
+      <legend><span>{String(index + 1).padStart(2, '0')}</span>{question.question}</legend>
+      <div className="answer-options">{question.options.map((option, optionIndex) => {
+        const chosen = answers[index] === optionIndex
+        const correct = optionIndex === question.answer
+        const state = submitted && correct ? 'answer-correct' : submitted && chosen ? 'answer-wrong' : chosen ? 'answer-selected' : ''
+        return <label className={state} key={optionIndex}>
+          <input type="radio" name={`question-${index}`} checked={chosen} disabled={submitted} onChange={() => setAnswers({ ...answers, [index]: optionIndex })} />
+          {option}
+          {submitted && correct && <small>Resposta certa</small>}
+          {submitted && chosen && !correct && <small>A tua resposta</small>}
+        </label>
+      })}</div>
+    </fieldset>)}</div>
+    {submitted
+      ? <button className="primary-button quiz-submit" onClick={onClose}>Continuar a aprender</button>
+      : <button className="primary-button quiz-submit" onClick={showResult} disabled={!complete}>Ver as minhas respostas <Icon name="arrow" size={16} /></button>}
+    {!complete && <span className="quiz-reminder">Responde a todas as perguntas para continuar.</span>}
+  </Modal>
 }
 
 export default App

@@ -38,6 +38,12 @@ Ao publicar, as duas variáveis de `.env.local` têm de existir quando corres `n
 
 São guardados o email, o nome, a data de nascimento, as aulas concluídas, os resultados dos questionários e os apontamentos. A palavra-passe é gerida pelo Supabase e nunca fica nas tabelas do Studanti. Para apagar uma conta e todos os seus dados, apaga o utilizador em **Authentication > Users**.
 
+## Jogar xadrez
+
+Em **Jogar xadrez**, o aluno joga contra o computador, recebe uma avaliação de cada jogada e pode pedir dicas. O código está em `src/xadrez/`; as regras vêm do `chess.js`. A partida em curso fica guardada só no dispositivo.
+
+O adversário é o [Stockfish.js 19.0.2](https://github.com/nmrugg/stockfish.js/tree/v19.0.2), versão leve, em `public/stockfish/`. Tem licença **GPLv3**: ao publicar, mantém o ficheiro `Copying.txt` e o acesso ao código-fonte original. Na primeira utilização, descarrega cerca de 1,9 MB.
+
 ## Escrever os conteúdos
 
 Os cursos vivem em `src/cursos/`, com uma pasta por curso. Enquanto `npm run dev` está a correr, cada ficheiro guardado aparece logo no navegador.
@@ -53,12 +59,11 @@ src/cursos/
 
 ### Aulas
 
-Cada ficheiro `.md` é uma aula. O número no início do nome define a ordem. O cabeçalho entre `---` tem o título e a duração em minutos; o resto é o texto em Markdown:
+Cada ficheiro `.md` é uma aula. O número no início do nome define a ordem. O cabeçalho entre `---` tem o título; o resto é o texto em Markdown:
 
 ````markdown
 ---
 titulo: Introdução ao CSS
-duracao: 15
 ---
 
 O CSS define o **aspeto** de uma página.
@@ -75,11 +80,31 @@ p { color: purple; }
 > **Dica:** experimenta alterar a cor.
 ````
 
-Para criar uma aula, cria um ficheiro novo; para a remover, apaga-o. O número e a duração do curso são calculados a partir dos ficheiros.
+Para criar uma aula, cria um ficheiro novo; para a remover, apaga-o. O número de aulas do curso é calculado a partir dos ficheiros.
 
 Podes usar títulos (`##`, `###`), **negrito**, listas, ligações, tabelas, citações e blocos de código. O código HTML escrito fora de `` `crases` `` aparece como texto, sem ser interpretado, por isso escreve exemplos de código sempre entre crases. Para imagens, coloca o ficheiro em `public/imagens/` e usa `![Descrição](/imagens/foto.png)`. Ao substituir uma imagem publicada, usa um nome de ficheiro novo: quem já a abriu mantém a versão antiga em cache.
 
-Mudar só o número de uma aula mantém o progresso dos alunos; mudar o resto do nome faz com que seja considerada uma aula nova.
+Para mostrar um tabuleiro de xadrez, usa um bloco de código com a linguagem `xadrez`. Cada linha tem o número e as oito casas, com `·` nas vazias e `x` nas que queres assinalar:
+
+````markdown
+```xadrez
+8  ♜ · · · ♚ · · ·
+7  · · ♘ · · · · ·
+```
+````
+
+Para um texto com leitura em voz alta, usa `ouvir-en`, `ouvir-fr` ou `ouvir-es`. A primeira linha é o título; cada uma das outras tem uma frase, ` = ` e a tradução:
+
+````markdown
+```ouvir-en
+Meet Emma
+Hello! My name is Emma. = Olá! O meu nome é Emma.
+```
+````
+
+A leitura usa as vozes do navegador ou do dispositivo. As vozes de Chrome e Edge para francês e espanhol podem precisar de internet.
+
+Mudar só o número de uma aula mantém o progresso dos alunos; mudar o resto do nome faz com que seja considerada uma aula nova. O nome também é o endereço da aula, por isso mudá-lo depois de publicar parte os links antigos.
 
 ### Dados do curso
 
@@ -121,9 +146,19 @@ Cada pergunta precisa de duas ou mais opções e exatamente uma `[x]`. As que n�
 
 Corre `npm run build` e publica a pasta `dist`. Os conteúdos ficam incluídos na aplicação, por isso cada alteração só chega aos alunos depois de uma nova publicação.
 
+### Aparecer nas pesquisas
+
+Cada curso e cada aula têm o seu endereço, como `/cursos/ingles/` e `/cursos/ingles/to-be-apresentacoes/`. Ao compilar, o `seo.js` cria uma página HTML para cada um, com título, descrição e conteúdo, e ainda o `404.html`, o `robots.txt` e o `sitemap.xml`. A descrição de uma aula é o seu primeiro parágrafo.
+
+O site tem de ficar na raiz do domínio (`https://www.exemplo.pt/`), e não numa pasta.
+
+1. Preenche `VITE_SITE_URL` com o endereço do site antes de correr `npm run build`. Sem ele, não há endereço oficial, imagem de partilha nem sitemap.
+2. Depois de publicar, regista o site na [Google Search Console](https://search.google.com/search-console) e envia o `sitemap.xml`.
+3. Se mudares muito os cursos, atualiza os textos em `src/rotas.js` e a imagem `public/partilha.png` (1200 × 630).
+
 ## O que já está incluído
 
-- Curso de HTML & CSS, com aulas escritas em ficheiros Markdown.
+- Cursos de HTML & CSS, Espanhol, Inglês, Francês, Português e Xadrez Básico, com aulas escritas em ficheiros Markdown.
 - Apontamentos e questionários interativos.
 - Contas opcionais com verificação do email e recuperação da palavra-passe.
 - Progresso, resultados e apontamentos guardados na conta ou, sem sessão, no dispositivo.
