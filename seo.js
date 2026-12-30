@@ -51,12 +51,16 @@ function summary(body) {
   return text.length <= descriptionLength ? text : `${text.slice(0, descriptionLength).replace(/\s+\S*$/, '').replace(/[,;:]$/, '')}…`
 }
 
+function markdownHtml(text) {
+  return renderToStaticMarkup(createElement(Markdown, { remarkPlugins: [remarkGfm] }, text))
+}
+
 function list(items) {
   return `<ul>${items.map(({ path, title }) => `<li><a href="${path}">${escapeHtml(title)}</a></li>`).join('')}</ul>`
 }
 
 // Todas as páginas do site: endereço, título, descrição, conteúdo e dados para os motores de busca.
-function listPages(courses, absolute) {
+function listPages(courses, privacy, absolute) {
   const organization = { '@type': 'Organization', name: siteName, url: absolute('/'), logo: absolute('/icone-512.png') }
   const courseData = (course) => ({
     '@type': 'Course',
@@ -78,10 +82,12 @@ function listPages(courses, absolute) {
     courses: [courseList],
   }
 
+  const sectionContent = { privacy: markdownHtml(privacy), notes: '', account: '' }
+
   return [
     ...sections.map((section) => ({
       ...section,
-      content: `<h1>${escapeHtml(section.title.split(' | ')[0])}</h1><p>${escapeHtml(section.description)}</p>${section.hidden ? '' : courseLinks}`,
+      content: `<h1>${escapeHtml(section.title.split(' | ')[0])}</h1><p>${escapeHtml(section.description)}</p>${sectionContent[section.id] ?? courseLinks}`,
       data: data[section.id] || [],
     })),
     ...courses.flatMap((course) => [
@@ -103,7 +109,7 @@ function listPages(courses, absolute) {
           path,
           title: lessonTitle(lesson.title, course.title),
           description,
-          content: `<p><a href="${coursePath(course.id)}">Curso de ${escapeHtml(course.title)}</a></p><h1>${escapeHtml(lesson.title)}</h1>${renderToStaticMarkup(createElement(Markdown, { remarkPlugins: [remarkGfm] }, lesson.body))}`,
+          content: `<p><a href="${coursePath(course.id)}">Curso de ${escapeHtml(course.title)}</a></p><h1>${escapeHtml(lesson.title)}</h1>${markdownHtml(lesson.body)}`,
           data: [
             { '@type': 'LearningResource', name: lesson.title, description, url: absolute(path), learningResourceType: 'Aula', inLanguage: 'pt-PT', isPartOf: courseData(course) },
             breadcrumb([course.title, coursePath(course.id)], [lesson.title, path]),
@@ -170,7 +176,7 @@ export function seo(address) {
       const output = dir || join(config.root, config.build.outDir || 'dist')
       const template = readFileSync(join(output, 'index.html'), 'utf8')
       // Sem endereço oficial, os dados estruturados ficam sem ligações, que têm de ser completas.
-      const pages = listPages(readCourses(config.root), (path) => (siteUrl ? siteUrl + path : undefined))
+      const pages = listPages(readCourses(config.root), readFileSync(join(config.root, 'src/privacidade.md'), 'utf8'), (path) => (siteUrl ? siteUrl + path : undefined))
 
       for (const page of pages) {
         const folder = join(output, ...page.path.split('/').filter(Boolean))

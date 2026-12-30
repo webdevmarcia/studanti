@@ -12,6 +12,7 @@ import ListenText from './components/ListenText'
 import Link from './components/Link'
 import Modal from './components/Modal'
 import { navigate, usePathname } from './navegar'
+import privacyText from './privacidade.md?raw'
 import { coursePath, findPage, lessonPath, sectionPath } from './rotas'
 import './App.css'
 import './conta/conta.css'
@@ -276,6 +277,11 @@ function App() {
               <PageHeading title={sectionTitles.chess[0]} description={sectionTitles.chess[1]} />
               <ErrorBoundary><Suspense fallback={<p className="empty-state" role="status">A preparar o tabuleiro…</p>}><JogarXadrez onOpenCourse={chessCourse && (() => openCourse(chessCourse))} /></Suspense></ErrorBoundary>
             </section>
+          ) : activeSection === 'privacy' ? (
+            <section className="lesson-page">
+              <header className="lesson-header"><h1>Política de privacidade</h1></header>
+              <article className="lesson-content"><Markdown remarkPlugins={[remarkGfm]}>{privacyText}</Markdown></article>
+            </section>
           ) : activeSection === 'account' ? (
             <section>
               <PageHeading title={sectionTitles.account[0]} description={sectionTitles.account[1]} />
@@ -296,6 +302,7 @@ function App() {
             </section>
           )}
         </div>
+        <footer className="site-footer"><span>Studanti</span><Link to={sectionPath('privacy')}>Política de privacidade</Link></footer>
       </main>
 
       {activeQuiz?.openedAt === pathname && <QuizDialog quiz={activeQuiz} answers={quizAnswers} setAnswers={setQuizAnswers} submitted={quizSubmitted} onSubmit={submitQuiz} onClose={() => setActiveQuiz(null)} />}

@@ -42,6 +42,8 @@
 .topbar { position: sticky; top: 0; z-index: 10; display: flex; height: 68px; align-items: center; justify-content: space-between; border-bottom: 1px solid #eeedf0; background: rgb(250 249 248 / 94%); padding: 0 46px; backdrop-filter: blur(12px); }
 .topbar-right { display: flex; align-items: center; margin-left: auto; }
 .mobile-menu { display: none; border: 0; background: none; padding: 4px; cursor: pointer; }
+.site-footer { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px 20px; width: min(1110px, 100%); margin: auto auto 0; padding: 18px 46px 26px; color: #6f6a76; font-size: 12px; }
+.site-footer a { color: var(--purple-dark); }
 .page-content { width: min(1110px, 100%); margin: 0 auto; padding: 34px 46px 55px; }
 .welcome-row { display: flex; align-items: flex-end; justify-content: space-between; margin-bottom: 23px; }
 .eyebrow { color: #9a96a0; font-size: 11px; font-weight: 700; letter-spacing: 1.5px; text-transform: uppercase; }
@@ -343,7 +345,7 @@ h1, h2, h3, p { margin-top: 0; }
   .sidebar { width: 220px; padding-right: 15px; padding-left: 15px; }
   .main-area { margin-left: 220px; }
   .topbar { padding-right: 30px; padding-left: 30px; }
-  .page-content { padding-right: 30px; padding-left: 30px; }
+  .page-content, .site-footer { padding-right: 30px; padding-left: 30px; }
   .course-grid, .library-grid { gap: 11px; }
   .course-card-body { padding-right: 11px; padding-left: 11px; }
 }
@@ -367,6 +369,7 @@ h1, h2, h3, p { margin-top: 0; }
   .topbar { height: 58px; justify-content: flex-start; gap: 11px; padding: 0 18px; }
   .mobile-menu { display: grid; }
   .page-content { padding: 27px 18px 40px; }
+  .site-footer { padding-right: 18px; padding-left: 18px; }
   .welcome-row { align-items: flex-start; gap: 10px; }
   .welcome-row h1, .page-heading h1 { font-size: 25px; }
   .welcome-row p, .page-heading p { max-width: 265px; font-size: 11px; line-height: 1.55; }

@@ -14,6 +14,17 @@ async function savePage(response) {
   // Primeiro os ficheiros: a página nova só substitui a antiga quando já tem tudo o que precisa.
   await cache.addAll(missing)
   await cache.put(APP_PAGE, response)
+  await saveFonts(cache, assets).catch(() => {})
+}
+
+// As fontes só são conhecidas depois de ler o CSS. Se falharem, a aplicação abre na mesma.
+async function saveFonts(cache, assets) {
+  for (const asset of assets.filter((name) => name.endsWith('.css'))) {
+    const css = await (await cache.match(asset, { ignoreVary: true })).text()
+    for (const [, font] of css.matchAll(/url\(["']?(\/assets\/[^"')]+\.woff2)/g)) {
+      if (!(await cache.match(font, { ignoreVary: true }))) await cache.add(font)
+    }
+  }
 }
 
 self.addEventListener('install', (event) => {

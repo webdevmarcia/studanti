@@ -1,8 +1,17 @@
 import { useState } from 'react'
 import { emailLink, supabase } from './supabase'
 import { localDateKey } from './useStudyData'
+import { sectionPath } from '../rotas'
 
 const PASSWORD_MIN = 8
+// A base de dados aplica a mesma idade mínima (supabase/migrations).
+const AGE_MIN = 13
+
+function isTooYoung(birthDate) {
+  const today = localDateKey(new Date())
+  const latest = `${Number(today.slice(0, 4)) - AGE_MIN}${today.slice(4)}`
+  return birthDate > latest
+}
 
 const errorMessages = {
   invalid_credentials: 'O email ou a palavra-passe não estão certos.',
@@ -57,7 +66,7 @@ function Field({ label, hint, ...input }) {
 function ProfileFields({ name, setName, birthDate, setBirthDate }) {
   return <>
     <Field label="Nome" value={name} onChange={(event) => setName(event.target.value)} autoComplete="name" maxLength={100} required />
-    <Field label="Data de nascimento" type="date" value={birthDate} onChange={(event) => setBirthDate(event.target.value)} autoComplete="bday" min="1900-01-01" max={localDateKey(new Date())} required />
+    <Field label="Data de nascimento" type="date" value={birthDate} onChange={(event) => setBirthDate(event.target.value)} autoComplete="bday" min="1900-01-01" max={localDateKey(new Date())} hint={`Tens de ter pelo menos ${AGE_MIN} anos.`} required />
   </>
 }
 
@@ -101,6 +110,10 @@ export function AuthForms({ onSignedIn }) {
     event.preventDefault()
     if (!name.trim()) {
       setError('Escreve o teu nome.')
+      return
+    }
+    if (isTooYoung(birthDate)) {
+      setError(`Só podes criar conta a partir dos ${AGE_MIN} anos. Podes continuar a usar todas as aulas sem conta.`)
       return
     }
     const { data, error: failed } = await run(() => supabase.auth.signUp({
@@ -168,6 +181,7 @@ export function AuthForms({ onSignedIn }) {
       <ProfileFields name={name} setName={setName} birthDate={birthDate} setBirthDate={setBirthDate} />
       {emailField}
       <NewPasswordField label="Palavra-passe" value={password} onChange={setPassword} />
+      <p>Ao criares conta, confirmas que leste a <a href={sectionPath('privacy')} target="_blank" rel="noreferrer">política de privacidade</a>.</p>
       <Message error>{error}</Message>
       <button type="submit" className="primary-button" disabled={busy}>{busy ? 'A criar conta…' : 'Criar conta'}</button>
       <button type="button" className="account-link" onClick={() => changeMode('login')}>Já tenho conta</button>
@@ -215,6 +229,10 @@ export function ProfileForm({ email, profile, onSave, onSignedOut }) {
   async function submit(event) {
     event.preventDefault()
     if (!name.trim()) return
+    if (birthDate !== profile.birthDate && isTooYoung(birthDate)) {
+      setResult('young')
+      return
+    }
     setSaving(true)
     setResult(null)
     const ok = await onSave({ name: name.trim(), birthDate })
@@ -232,7 +250,7 @@ export function ProfileForm({ email, profile, onSave, onSignedOut }) {
     <p>Sessão iniciada com <strong>{email}</strong>.</p>
     {profile && <ProfileFields name={name} setName={setName} birthDate={birthDate} setBirthDate={setBirthDate} />}
     {result === 'saved' && <Message>Dados guardados.</Message>}
-    <Message error>{result === 'failed' ? 'Não foi possível guardar. Verifica a tua ligação e tenta novamente.' : error}</Message>
+    <Message error>{result === 'young' ? `Para teres conta, tens de ter pelo menos ${AGE_MIN} anos. Confirma a data de nascimento.` : result === 'failed' ? 'Não foi possível guardar. Verifica a tua ligação e tenta novamente.' : error}</Message>
     <div className="account-actions">
       <button type="button" className="secondary-button" onClick={signOut} disabled={busy}>Terminar sessão</button>
       {profile && <button type="submit" className="primary-button" disabled={saving}>Guardar alterações</button>}

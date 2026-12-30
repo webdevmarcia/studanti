@@ -6,6 +6,7 @@ export const sections = [
   { id: 'courses', path: '/cursos/', title: 'Todos os cursos online | Studanti', description: 'Escolhe um curso online em português e aprende ao teu ritmo, com aulas passo a passo e questionários.' },
   { id: 'quizzes', path: '/questionarios/', title: 'Questionários para testares o que sabes | Studanti', description: 'Questionários online de línguas, HTML e xadrez, com as respostas certas no fim.' },
   { id: 'chess', path: '/jogar-xadrez/', title: 'Jogar xadrez contra o computador, com dicas | Studanti', description: 'Joga xadrez online contra o computador, em quatro níveis, com dicas e avaliação de cada jogada em português.' },
+  { id: 'privacy', path: '/privacidade/', title: 'Política de privacidade | Studanti', description: 'Que dados pessoais o Studanti guarda, para que servem, durante quanto tempo e como podes consultá-los, corrigi-los ou apagá-los.' },
   // Páginas pessoais: não interessam aos motores de busca.
   { id: 'notes', path: '/apontamentos/', title: 'Apontamentos | Studanti', description: 'Os teus apontamentos de cada curso.', hidden: true },
   { id: 'account', path: '/conta/', title: 'A tua conta | Studanti', description: 'Entra ou cria uma conta no Studanti.', hidden: true },

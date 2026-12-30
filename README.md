@@ -36,7 +36,13 @@ As contas são opcionais: sem sessão iniciada, o progresso e os apontamentos fi
 
 Ao publicar, as duas variáveis de `.env.local` têm de existir quando corres `npm run build`.
 
-São guardados o email, o nome, a data de nascimento, as aulas concluídas, os resultados dos questionários e os apontamentos. A palavra-passe é gerida pelo Supabase e nunca fica nas tabelas do Studanti. Para apagar uma conta e todos os seus dados, apaga o utilizador em **Authentication > Users**.
+São guardados o email, o nome, a data de nascimento, as aulas concluídas, os resultados dos questionários e os apontamentos. A palavra-passe é gerida pelo Supabase e nunca fica nas tabelas do Studanti. Só é possível criar conta a partir dos 13 anos: a regra está em `src/conta/Conta.jsx` e na base de dados. Para apagar uma conta e todos os seus dados, apaga o utilizador em **Authentication > Users**.
+
+## Privacidade
+
+A política de privacidade está em `src/privacidade.md` e aparece em `/privacidade/`. Atualiza o texto e a data sempre que mudar algum destes pontos: dados guardados, serviços usados (alojamento, envio de emails) ou contacto. Se juntares publicidade, estatísticas de visitas ou ficheiros de outros sites, o texto deixa de estar certo.
+
+As fontes vêm com a aplicação (`src/fontes.css`), sem pedidos à Google.
 
 ## Jogar xadrez
 
