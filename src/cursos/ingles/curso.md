@@ -4,6 +4,6 @@ categoria: Línguas
 nivel: Iniciante
 cor: blue
 icone: EN
-ordem: 3
+ordem: 4
 descricao: Constrói bases sólidas de inglês, dos primeiros verbos às conversas do dia a dia.
 ---
