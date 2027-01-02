@@ -28,6 +28,14 @@ export function lessonPath(courseId, lessonId) {
   return `/cursos/${courseId}/${lessonId}/`
 }
 
+export function exercisesPath(courseId) {
+  return `/cursos/${courseId}/exercicios/`
+}
+
+export function exercisePath(courseId, exerciseId) {
+  return `/cursos/${courseId}/exercicios/${exerciseId}/`
+}
+
 export function courseTitle(title) {
   return `Curso de ${title} online | ${siteName}`
 }
@@ -36,16 +44,25 @@ export function lessonTitle(title, course) {
   return `${title} – ${course} | ${siteName}`
 }
 
-// Descobre que página corresponde ao endereço. "courses" é a lista de cursos com as suas aulas.
+export function exercisesTitle(course) {
+  return `Exercícios de ${course} | ${siteName}`
+}
+
+// Descobre que página corresponde ao endereço. "courses" é a lista de cursos com as suas aulas e exercícios.
 export function findPage(pathname, courses) {
   const path = pathname.replace(/\/*$/, '/')
   const section = sections.find((item) => item.path === path)
   if (section) return { section: section.id, title: section.title, path }
 
-  const [, courseId, lessonId, ...rest] = path.slice(1, -1).split('/')
+  const [, courseId, lessonId, exerciseId, ...rest] = path.slice(1, -1).split('/')
   const course = path.startsWith('/cursos/') && rest.length === 0 && courses.find((item) => item.id === courseId)
+  if (course && lessonId === 'exercicios') {
+    if (!exerciseId) return { section: 'courses', course, exercises: true, title: exercisesTitle(course.title), path }
+    const exercise = course.exercises.find((item) => item.id === exerciseId)
+    if (exercise) return { section: 'courses', course, exercise, title: lessonTitle(exercise.title, course.title), path }
+  }
   if (course && !lessonId) return { section: 'courses', course, title: courseTitle(course.title), path }
-  const lesson = course && course.lessons.find((item) => item.id === lessonId)
+  const lesson = course && !exerciseId && course.lessons.find((item) => item.id === lessonId)
   if (lesson) return { section: 'courses', course, lesson, title: lessonTitle(lesson.title, course.title), path }
   return { section: null, title: `Página não encontrada | ${siteName}`, path }
 }

@@ -1,10 +1,10 @@
-import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import Markdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
-import { coursePath, courseTitle, lessonIdFrom, lessonPath, lessonTitle, sectionPath, sections, siteName } from './src/rotas.js'
+import { coursePath, courseTitle, exercisePath, exercisesPath, exercisesTitle, lessonIdFrom, lessonPath, lessonTitle, sectionPath, sections, siteName } from './src/rotas.js'
 
 const shareImage = { path: '/partilha.png', width: 1200, height: 630, alt: 'Studanti: cursos online de línguas, Tecnologia e xadrez, em português' }
 const descriptionLength = 155
@@ -12,6 +12,18 @@ const descriptionLength = 155
 function readMarkdown(file) {
   const [, header = '', body = ''] = readFileSync(file, 'utf8').replace(/\r\n/g, '\n').match(/^---\n([\s\S]*?)\n---\n?([\s\S]*)$/) || []
   return { field: (name) => header.match(new RegExp(`^${name}:(.*)$`, 'm'))?.[1].trim() || '', body }
+}
+
+function readLessons(folder) {
+  if (!existsSync(folder)) return []
+  return readdirSync(folder)
+    .filter((name) => name.endsWith('.md') && name !== 'curso.md' && name !== 'questionario.md')
+    .sort((a, b) => a.localeCompare(b, 'pt', { numeric: true }))
+    .map((name) => {
+      const { field, body } = readMarkdown(join(folder, name))
+      const id = lessonIdFrom(name)
+      return { id, title: field('titulo') || id, result: field('resultado'), body }
+    })
 }
 
 // Lê os cursos dos ficheiros Markdown, para a informação dos motores de busca acompanhar os conteúdos.
@@ -27,14 +39,8 @@ function readCourses(root) {
         description: field('descricao'),
         level: field('nivel'),
         order: Number(field('ordem')) || Infinity,
-        lessons: readdirSync(join(base, id))
-          .filter((name) => name.endsWith('.md') && name !== 'curso.md' && name !== 'questionario.md')
-          .sort((a, b) => a.localeCompare(b, 'pt', { numeric: true }))
-          .map((name) => {
-            const lesson = readMarkdown(join(base, id, name))
-            const lessonId = lessonIdFrom(name)
-            return { id: lessonId, title: lesson.field('titulo') || lessonId, body: lesson.body }
-          }),
+        lessons: readLessons(join(base, id)),
+        exercises: readLessons(join(base, id, 'exercicios')),
       }
     })
     .sort((a, b) => (a.order - b.order) || a.title.localeCompare(b.title, 'pt'))
@@ -113,6 +119,29 @@ function listPages(courses, privacy, absolute) {
           data: [
             { '@type': 'LearningResource', name: lesson.title, description, url: absolute(path), learningResourceType: 'Aula', inLanguage: 'pt-PT', isPartOf: courseData(course) },
             breadcrumb([course.title, coursePath(course.id)], [lesson.title, path]),
+          ],
+        }
+      }),
+      {
+        path: exercisesPath(course.id),
+        title: exercisesTitle(course.title),
+        description: `Exercícios de ${course.title} em português, para praticares o que aprendeste nas aulas.`,
+        content: `<h1>Exercícios de ${escapeHtml(course.title)}</h1>${list(course.exercises.map((exercise) => ({ path: exercisePath(course.id, exercise.id), title: exercise.title })))}`,
+        data: [breadcrumb([course.title, coursePath(course.id)], ['Exercícios', exercisesPath(course.id)])],
+        // Uma página ainda sem exercícios não interessa aos motores de busca.
+        hidden: course.exercises.length === 0,
+      },
+      ...course.exercises.map((exercise) => {
+        const path = exercisePath(course.id, exercise.id)
+        const description = summary(exercise.body)
+        return {
+          path,
+          title: lessonTitle(exercise.title, course.title),
+          description,
+          content: `<p><a href="${exercisesPath(course.id)}">Exercícios de ${escapeHtml(course.title)}</a></p><h1>${escapeHtml(exercise.title)}</h1>${exercise.result ? `<p><a href="${escapeHtml(exercise.result)}">Ver o resultado</a></p>` : ''}${markdownHtml(exercise.body)}`,
+          data: [
+            { '@type': 'LearningResource', name: exercise.title, description, url: absolute(path), learningResourceType: 'Exercício', inLanguage: 'pt-PT', isPartOf: courseData(course) },
+            breadcrumb([course.title, coursePath(course.id)], ['Exercícios', exercisesPath(course.id)], [exercise.title, path]),
           ],
         }
       }),

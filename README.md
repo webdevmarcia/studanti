@@ -61,6 +61,7 @@ src/cursos/
     01-estrutura-html.md uma aula
     02-textos-links.md   outra aula
     questionario.md      questionário (opcional)
+    exercicios/          um ficheiro por exercício (opcional)
 ```
 
 ### Aulas
@@ -111,6 +112,21 @@ Hello! My name is Emma. = Olá! O meu nome é Emma.
 A leitura usa as vozes do navegador ou do dispositivo. As vozes de Chrome e Edge para francês e espanhol podem precisar de internet.
 
 Mudar só o número de uma aula mantém o progresso dos alunos; mudar o resto do nome faz com que seja considerada uma aula nova. O nome também é o endereço da aula, por isso mudá-lo depois de publicar parte os links antigos.
+
+### Exercícios
+
+Cada curso tem uma área de exercícios, em `/cursos/<curso>/exercicios/`. Para acrescentar um exercício, cria um ficheiro `.md` na pasta `exercicios` do curso, com o mesmo formato das aulas:
+
+```markdown
+---
+titulo: Exercício 1: a minha primeira página
+resultado: /exercicios-projetos/html-css/ex1/index.html
+---
+
+## Passo 1: criar o ficheiro
+```
+
+O `resultado` é opcional: mostra a página já resolvida no topo, com os passos por baixo. Coloca os ficheiros dessa página em `public/exercicios-projetos/<curso>/<exercício>/`. Não os coloques em `dist`, porque essa pasta é apagada em cada `npm run build`.
 
 ### Dados do curso
 

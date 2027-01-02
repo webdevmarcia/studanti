@@ -8,12 +8,13 @@ import { useSession } from './conta/useSession'
 import { localDateKey, useStudyData } from './conta/useStudyData'
 import ChessBoard from './components/ChessBoard'
 import ErrorBoundary from './components/ErrorBoundary'
+import ExerciseResult from './components/ExerciseResult'
 import ListenText from './components/ListenText'
 import Link from './components/Link'
 import Modal from './components/Modal'
 import { navigate, usePathname } from './navegar'
 import privacyText from './privacidade.md?raw'
-import { coursePath, findPage, lessonPath, sectionPath } from './rotas'
+import { coursePath, exercisePath, exercisesPath, findPage, lessonPath, sectionPath } from './rotas'
 import './App.css'
 import './conta/conta.css'
 
@@ -43,6 +44,7 @@ function Icon({ name, size = 20 }) {
     close: <><path d="m18 6-12 12M6 6l12 12" /></>,
     menu: <><path d="M4 6h16M4 12h16M4 18h16" /></>,
     download: <><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" /><path d="m7 10 5 5 5-5M12 15V3" /></>,
+    code: <path d="m8 7-5 5 5 5M16 7l5 5-5 5" />,
     spark: <><path d="m12 3 1.9 5.8L20 11l-6.1 2.2L12 19l-1.9-5.8L4 11l6.1-2.2L12 3Z" /><path d="m19 14 1.2 2.8L23 18l-2.8 1.2L19 22l-1.2-2.8L15 18l2.8-1.2L19 14Z" /></>,
   }
 
@@ -250,6 +252,10 @@ function App() {
             <p className="empty-state" role="status">A carregar a tua conta…</p>
           ) : selectedLesson ? (
             <LessonView course={selectedCourse} lesson={selectedLesson} progress={progress[selectedCourse.id]} onComplete={() => track(study.completeLesson(selectedCourse.id, selectedLesson.id))} />
+          ) : page.exercise ? (
+            <ExerciseView key={page.exercise.id} course={selectedCourse} exercise={page.exercise} />
+          ) : page.exercises ? (
+            <ExerciseList course={selectedCourse} />
           ) : selectedCourse ? (
             <CourseDetail course={selectedCourse} progress={progress[selectedCourse.id]} noteCount={notes.filter((note) => note.courseId === selectedCourse.id).length} onWriteNote={() => writeCourseNote(selectedCourse.id)} onQuiz={selectedQuiz ? () => openQuiz(selectedQuiz) : null} canPlay={selectedCourse === chessCourse} />
           ) : !activeSection ? (
@@ -406,7 +412,8 @@ function NotesBoard({ notes, filter, setFilter, editor, setEditor, saving, onSav
 function CourseDetail({ course, progress, noteCount, onWriteNote, onQuiz, canPlay }) {
   const completed = countCompleted(course, progress)
   const percent = percentOf(completed, course.lessons.length)
-  return <section className="course-detail"><Link className="back-link" to={sectionPath('courses')}>← Voltar aos cursos</Link><div className={`detail-banner art-${course.color}`}><div><span className="course-art-label">{course.category}</span><h1>{course.title}</h1><p>{course.description}</p><div className="detail-meta"><span>{course.level}</span><span>{course.lessons.length} aulas</span></div></div><div className="detail-mark">{course.icon}</div></div><div className="detail-layout"><div><div className="section-title-row detail-title"><div><span className="eyebrow">O TEU PERCURSO</span><h2>Conteúdo do curso</h2></div><span className="detail-count">{completed} / {course.lessons.length} aulas</span></div><div className="lesson-list">{course.lessons.map((lesson, index) => { const isDone = progress?.completed?.includes(lesson.id); return <Link className={`lesson-row ${isDone ? 'lesson-done' : ''}`} key={lesson.id} to={lessonPath(course.id, lesson.id)}><span className="lesson-number">{isDone ? <Icon name="check" size={17} /> : String(index + 1).padStart(2, '0')}</span><div><strong>{lesson.title}</strong><small>Aula {index + 1}</small></div><span className="lesson-open">{isDone ? 'Rever aula' : 'Abrir aula'}</span></Link>})}</div></div><aside className="detail-aside"><div className="detail-progress-card"><span className="eyebrow">O TEU PROGRESSO</span><div className="detail-progress-number">{percent}<small>%</small></div><div className="progress-track"><span style={{ width: `${percent}%` }} /></div><p>{completed} aulas concluídas de {course.lessons.length}</p></div>{onQuiz && <div className="detail-quiz-card"><div className="quiz-promo-icon"><Icon name="spark" size={20} /></div><h3>Vamos testar os teus conhecimentos?</h3><p>Faz um questionário rápido sobre o que aprendeste.</p><button onClick={onQuiz}>Ver questionários <Icon name="arrow" size={15} /></button></div>}{canPlay && <div className="detail-notes-card"><div className="quiz-promo-icon"><Icon name="chess" size={20} /></div><h3>Jogar contra o computador</h3><p>Pratica o que aprendeste, com dicas e avaliação das jogadas.</p><button onClick={() => navigate(sectionPath('chess'))}>Jogar xadrez <Icon name="arrow" size={15} /></button></div>}<div className="detail-notes-card"><div className="quiz-promo-icon"><Icon name="note" size={20} /></div><h3>Os teus apontamentos</h3><p>{noteCount === 0 ? 'Ainda não escreveste notas para este curso.' : `Tens ${noteCount} ${noteCount === 1 ? 'apontamento' : 'apontamentos'} neste curso.`}</p><button onClick={onWriteNote}>Escrever apontamento <Icon name="arrow" size={15} /></button></div></aside></div></section>
+  const exerciseCount = course.exercises.length
+  return <section className="course-detail"><Link className="back-link" to={sectionPath('courses')}>← Voltar aos cursos</Link><div className={`detail-banner art-${course.color}`}><div><span className="course-art-label">{course.category}</span><h1>{course.title}</h1><p>{course.description}</p><div className="detail-meta"><span>{course.level}</span><span>{course.lessons.length} aulas</span></div></div><div className="detail-mark">{course.icon}</div></div><div className="detail-layout"><div><div className="section-title-row detail-title"><div><span className="eyebrow">O TEU PERCURSO</span><h2>Conteúdo do curso</h2></div><span className="detail-count">{completed} / {course.lessons.length} aulas</span></div><div className="lesson-list">{course.lessons.map((lesson, index) => { const isDone = progress?.completed?.includes(lesson.id); return <Link className={`lesson-row ${isDone ? 'lesson-done' : ''}`} key={lesson.id} to={lessonPath(course.id, lesson.id)}><span className="lesson-number">{isDone ? <Icon name="check" size={17} /> : String(index + 1).padStart(2, '0')}</span><div><strong>{lesson.title}</strong><small>Aula {index + 1}</small></div><span className="lesson-open">{isDone ? 'Rever aula' : 'Abrir aula'}</span></Link>})}</div></div><aside className="detail-aside"><div className="detail-progress-card"><span className="eyebrow">O TEU PROGRESSO</span><div className="detail-progress-number">{percent}<small>%</small></div><div className="progress-track"><span style={{ width: `${percent}%` }} /></div><p>{completed} aulas concluídas de {course.lessons.length}</p></div><div className="detail-notes-card"><div className="quiz-promo-icon"><Icon name="code" size={20} /></div><h3>Exercícios</h3><p>{exerciseCount === 0 ? 'Ainda não há exercícios nesta área.' : `${exerciseCount} ${exerciseCount === 1 ? 'exercício' : 'exercícios'} para praticares o que aprendeste.`}</p><button onClick={() => navigate(exercisesPath(course.id))}>Ver exercícios <Icon name="arrow" size={15} /></button></div>{onQuiz && <div className="detail-quiz-card"><div className="quiz-promo-icon"><Icon name="spark" size={20} /></div><h3>Vamos testar os teus conhecimentos?</h3><p>Faz um questionário rápido sobre o que aprendeste.</p><button onClick={onQuiz}>Ver questionários <Icon name="arrow" size={15} /></button></div>}{canPlay && <div className="detail-notes-card"><div className="quiz-promo-icon"><Icon name="chess" size={20} /></div><h3>Jogar contra o computador</h3><p>Pratica o que aprendeste, com dicas e avaliação das jogadas.</p><button onClick={() => navigate(sectionPath('chess'))}>Jogar xadrez <Icon name="arrow" size={15} /></button></div>}<div className="detail-notes-card"><div className="quiz-promo-icon"><Icon name="note" size={20} /></div><h3>Os teus apontamentos</h3><p>{noteCount === 0 ? 'Ainda não escreveste notas para este curso.' : `Tens ${noteCount} ${noteCount === 1 ? 'apontamento' : 'apontamentos'} neste curso.`}</p><button onClick={onWriteNote}>Escrever apontamento <Icon name="arrow" size={15} /></button></div></aside></div></section>
 }
 
 // Um bloco de código com a linguagem "xadrez" aparece como tabuleiro.
@@ -432,10 +439,7 @@ function LessonView({ course, lesson, progress, onComplete }) {
       <h1>{lesson.title}</h1>
     </header>
     <article className="lesson-content"><Markdown remarkPlugins={[remarkGfm]} components={lessonComponents}>{lesson.body}</Markdown></article>
-    <aside className="lesson-help">
-      <strong>Precisas de ajuda?</strong>
-      <p>Se tiveres dúvidas durante o teu estudo ou dificuldades na resolução dos exercícios, entra em contacto em <a href="https://www.explicacoescomamarcia.pt" target="_blank" rel="noreferrer">www.explicacoescomamarcia.pt</a>.</p>
-    </aside>
+    <LessonHelp />
     <div className="lesson-actions">
       {previous && <Link className="secondary-button" to={lessonPath(course.id, previous.id)}>← Aula anterior</Link>}
       {!isDone ? (
@@ -446,6 +450,43 @@ function LessonView({ course, lesson, progress, onComplete }) {
         <Link className="primary-button" to={coursePath(course.id)}>Voltar ao curso <Icon name="arrow" size={15} /></Link>
       )}
     </div>
+  </section>
+}
+
+function LessonHelp() {
+  return <aside className="lesson-help">
+    <strong>Precisas de ajuda?</strong>
+    <p>Se tiveres dúvidas durante o teu estudo ou dificuldades na resolução dos exercícios, entra em contacto em <a href="https://www.explicacoescomamarcia.pt" target="_blank" rel="noreferrer">www.explicacoescomamarcia.pt</a>.</p>
+  </aside>
+}
+
+function ExerciseList({ course }) {
+  return <section className="lesson-page">
+    <Link className="back-link" to={coursePath(course.id)}>← Voltar a {course.title}</Link>
+    <header className="lesson-header">
+      <span className="eyebrow">{course.title}</span>
+      <h1>Exercícios</h1>
+    </header>
+    {course.exercises.length > 0 ? <div className="lesson-list">{course.exercises.map((exercise, index) => <Link className="lesson-row" key={exercise.id} to={exercisePath(course.id, exercise.id)}>
+      <span className="lesson-number">{String(index + 1).padStart(2, '0')}</span>
+      <div><strong>{exercise.title}</strong></div>
+      <span className="lesson-open">Abrir exercício</span>
+    </Link>)}</div> : <div className="empty-state"><h3>Ainda não há exercícios nesta área</h3><p>Entretanto, podes praticar com os exercícios que estão no fim das aulas.</p><Link className="text-link" to={coursePath(course.id)}>Ver as aulas <Icon name="arrow" size={16} /></Link></div>}
+  </section>
+}
+
+function ExerciseView({ course, exercise }) {
+  return <section className="lesson-page">
+    <Link className="back-link" to={exercisesPath(course.id)}>← Voltar aos exercícios</Link>
+    <header className="lesson-header">
+      <span className="eyebrow">Exercícios de {course.title}</span>
+      <h1>{exercise.title}</h1>
+    </header>
+    <article className="lesson-content">
+      {exercise.result && <><h2>Resultado</h2><ExerciseResult path={exercise.result} title={exercise.title} /><h2>Como fazer</h2></>}
+      <Markdown remarkPlugins={[remarkGfm]} components={lessonComponents}>{exercise.body}</Markdown>
+    </article>
+    <LessonHelp />
   </section>
 }
 

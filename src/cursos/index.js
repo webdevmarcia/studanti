@@ -1,6 +1,7 @@
 import { lessonIdFrom } from '../rotas'
 
 const files = import.meta.glob('./*/*.md', { query: '?raw', import: 'default', eager: true })
+const exerciseFiles = import.meta.glob('./*/exercicios/*.md', { query: '?raw', import: 'default', eager: true })
 
 const colors = ['coral', 'yellow', 'purple', 'blue', 'pink']
 
@@ -22,6 +23,10 @@ function parseLesson(fileName, raw) {
   // O número do ficheiro só define a ordem: renumerar aulas não apaga o progresso.
   const id = lessonIdFrom(fileName)
   return { id, title: fields.titulo || id, body }
+}
+
+function parseExercise(fileName, raw) {
+  return { ...parseLesson(fileName, raw), result: parseFile(raw).fields.resultado || '' }
 }
 
 function parseQuiz(course, raw) {
@@ -66,6 +71,13 @@ for (const [path, raw] of Object.entries(files)) {
   folders[folder][fileName] = raw
 }
 
+const exercises = {}
+for (const [path, raw] of Object.entries(exerciseFiles).sort(([a], [b]) => a.localeCompare(b, 'pt', { numeric: true }))) {
+  const [, folder, , fileName] = path.split('/')
+  exercises[folder] ??= []
+  exercises[folder].push(parseExercise(fileName, raw))
+}
+
 export const courses = Object.entries(folders)
   .filter(([, folderFiles]) => folderFiles['curso.md'])
   .map(([id, folderFiles]) => {
@@ -84,6 +96,7 @@ export const courses = Object.entries(folders)
       description: fields.descricao || '',
       order: Number(fields.ordem) || Infinity,
       lessons,
+      exercises: exercises[id] || [],
     }
   })
   .sort((a, b) => (a.order - b.order) || a.title.localeCompare(b.title, 'pt'))

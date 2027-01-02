@@ -59,6 +59,8 @@ self.addEventListener('fetch', (event) => {
         if (response.ok && url.pathname === APP_PAGE) event.waitUntil(savePage(response.clone()).catch(() => {}))
         return response
       } catch {
+        // O resultado de um exercício abre dentro da aplicação: sem internet, não pode mostrar a página inicial.
+        if (request.destination === 'iframe') return Response.error()
         return (await caches.match(APP_PAGE, { ignoreVary: true })) || Response.error()
       }
     })())
