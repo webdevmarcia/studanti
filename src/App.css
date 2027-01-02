@@ -103,10 +103,18 @@ h1, h2, h3, p { margin-top: 0; }
 .art-purple { background: #e9e2f5; }
 .art-blue { background: #e0edf7; }
 .art-pink { background: #f6e2eb; }
+.art-green { background: #dcf0e0; }
+.art-orange { background: #fde0c2; }
+.art-red { background: #f8d3d1; }
+.art-gray { background: #e4e4e8; }
 .course-art-icon { position: relative; z-index: 2; display: grid; min-width: 57px; height: 52px; place-items: center; border: 1px solid rgb(255 255 255 / 70%); border-radius: 14px; background: rgb(255 255 255 / 73%); box-shadow: 0 5px 14px rgb(61 48 69 / 8%); color: #5c4350; font-family: Manrope, sans-serif; font-size: 19px; font-weight: 800; letter-spacing: -1px; }
 .art-yellow .course-art-icon { color: #887235; }
 .art-purple .course-art-icon { color: #6553a2; font-size: 13px; }
 .art-blue .course-art-icon, .art-pink .course-art-icon { color: #536f91; font-size: 16px; }
+.art-green .course-art-icon { color: #3b7350; }
+.art-orange .course-art-icon { color: #96561c; }
+.art-red .course-art-icon { color: #a03a38; }
+.art-gray .course-art-icon { color: #55555f; }
 .course-art-shape { position: absolute; width: 120px; height: 120px; border: 1px solid rgb(255 255 255 / 64%); border-radius: 50%; }
 .shape-one { top: -67px; left: 12%; }
 .shape-two { right: 7%; bottom: -84px; width: 145px; height: 145px; }
@@ -180,6 +188,10 @@ h1, h2, h3, p { margin-top: 0; }
 .note-card h3 { margin: 16px 0 8px; font-family: Manrope, sans-serif; font-size: 15px; }
 .note-card p { min-height: 54px; margin-bottom: 14px; color: #85818b; font-size: 11px; line-height: 1.7; }
 .note-pink .note-subject { background: #f8e9ef; color: #a96782; }
+.note-green .note-subject { background: #e4f3e7; color: #3b7350; }
+.note-orange .note-subject { background: #fdebd8; color: #96561c; }
+.note-red .note-subject { background: #fae3e1; color: #a03a38; }
+.note-gray .note-subject { background: #ececef; color: #55555f; }
 .note-date { color: #aaa5ad; font-size: 11px; }
 .note-card p { white-space: pre-wrap; }
 .note-actions { display: flex; align-items: center; justify-content: space-between; gap: 10px; }

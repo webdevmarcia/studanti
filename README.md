@@ -144,7 +144,7 @@ descricao: Cria páginas web bonitas e responsivas.
 ---
 ```
 
-As cores disponíveis são `coral`, `yellow`, `purple`, `blue` e `pink`. As categorias novas aparecem sozinhas no menu e nos filtros. Escreve os valores sem aspas.
+As cores disponíveis são `coral`, `yellow`, `purple`, `blue`, `pink`, `green`, `orange`, `red` e `gray`. As categorias novas aparecem sozinhas no menu e nos filtros. Escreve os valores sem aspas.
 
 ### Questionários
 

@@ -3,7 +3,7 @@ import { lessonIdFrom } from '../rotas'
 const files = import.meta.glob('./*/*.md', { query: '?raw', import: 'default', eager: true })
 const exerciseFiles = import.meta.glob('./*/exercicios/*.md', { query: '?raw', import: 'default', eager: true })
 
-const colors = ['coral', 'yellow', 'purple', 'blue', 'pink']
+const colors = ['coral', 'yellow', 'purple', 'blue', 'pink', 'green', 'orange', 'red', 'gray']
 
 function parseFile(raw) {
   const text = raw.trimStart().replace(/\r\n/g, '\n')
